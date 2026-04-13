@@ -249,36 +249,19 @@ struct ReaderPage {
       const width = Math.round(pageInfo.width * this.readingState.zoomLevel);
       const height = Math.round(pageInfo.height * this.readingState.zoomLevel);
       
-      // 渲染页面 - PDF 直接返回 PixelMap，DjVu 返回 ArrayBuffer
+      // 渲染页面
       const renderResult = await decoder.renderPage(
         this.readingState.currentPage,
         width,
         height
       );
       
-      // 判断返回类型
-      if (this.isPixelMap(renderResult)) {
-        // PDF 解码器直接返回 PixelMap
-        this.currentPageImage = renderResult as imagePixelMap.PixelMap;
-      } else {
-        // DjVu 解码器返回 ArrayBuffer，需要转换
-        this.currentPageImage = await this.createPixelMapFromBuffer(renderResult as ArrayBuffer);
-      }
+      // 将渲染结果转换为 PixelMap
+      this.currentPageImage = await this.createPixelMapFromBuffer(renderResult);
       
     } catch (error) {
       console.error('[ReaderPage] 渲染页面失败:', error);
     }
-  }
-  
-  /**
-   * 判断是否为 PixelMap
-   */
-  private isPixelMap(value: Object): boolean {
-    if (!value) {
-      return false;
-    }
-    const typeStr = JSON.stringify(value);
-    return typeStr.includes('PixelMap') || typeStr.includes('pixelMap');
   }
   
   /**
