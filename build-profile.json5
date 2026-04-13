@@ -1,0 +1,56 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\lenovo\\.ohos\\config\\default_djvureader_ZkKB_J16E5gsVPw7UreFIxSQsW13FnGMEB9OFJrkVW4=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001BB299EF3FCD863A15C9B2E33705F591D17699B9819E017FF80E52FFBFB215D418C6BCEE8F414DBE",
+          "profile": "C:\\Users\\lenovo\\.ohos\\config\\default_djvureader_ZkKB_J16E5gsVPw7UreFIxSQsW13FnGMEB9OFJrkVW4=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\lenovo\\.ohos\\config\\default_djvureader_ZkKB_J16E5gsVPw7UreFIxSQsW13FnGMEB9OFJrkVW4=.p12",
+          "storePassword": "0000001BC82B53B9B58DAE1F71B04D98F2F36DBDA5D2BA5E79E91073E76C346E9811C4C2353FD03D589552"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "targetSdkVersion": "6.0.1(21)",
+        "compatibleSdkVersion": "6.0.1(21)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug",
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

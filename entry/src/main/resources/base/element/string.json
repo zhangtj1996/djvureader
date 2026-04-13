@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "DjVu 文档阅读器"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "DjVu 阅读器主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "DjVu 阅读器"
+    },
+    {
+      "name": "permission_read_media_reason",
+      "value": "需要读取媒体文件以打开文档"
+    },
+    {
+      "name": "permission_write_media_reason",
+      "value": "需要写入文件以保存文档"
+    },
+    {
+      "name": "permission_file_access_reason",
+      "value": "需要访问文件系统以打开文档"
+    }
+  ]
+}

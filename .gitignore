@@ -1,0 +1,50 @@
+#鸿蒙/ HarmonyOS 构建输出
+**/build
+**/.preview
+oh_modules/
+node_modules/
+
+#IDE 配置
+.idea/
+.vscode/
+*.iml
+.local.properties
+
+#Hvigor 构建缓存
+.hvigor/
+.cxx/
+.clangd/
+.clang-format/
+.clang-tidy/
+
+#Native 构建
+**/*.hbc
+**/*.abc
+**/*.obj
+**/*.o
+**/*.so
+**/*.a
+**/*.lib
+
+#日志和调试
+*.log
+hilog_*
+faultlog/
+screenshot/
+
+#敏感文件
+*.p12
+*.cer
+*.p7b
+ohos_user_signature.cfg
+obfuscation-rules.txt
+
+#测试相关
+**/*.test
+**/*.spec
+/appanalyzer
+
+#系统文件
+.DS_Store
+Thumbs.db
+*~
