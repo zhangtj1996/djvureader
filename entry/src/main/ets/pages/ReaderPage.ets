@@ -5,6 +5,7 @@ import { PDFDecoder } from '../services/PDFDecoder';
 import { ReaderControlBar } from '../components/ReaderControlBar';
 import router from '@ohos.router';
 import image from '@ohos.multimedia.image';
+import imagePixelMap from '@ohos.multimedia.image';
 
 /**
  * 阅读页面
@@ -15,7 +16,7 @@ struct ReaderPage {
   @State documentPath: string = '';
   @State documentName: string = '';
   @State readingState: ReadingState = new ReadingState();
-  @State currentPageImage: image.PixelMap | null = null;
+  @State currentPageImage: imagePixelMap.PixelMap | null = null;
   @State isLoading: boolean = true;
   @State errorMessage: string = '';
   @State showControlBar: boolean = true;
@@ -256,9 +257,9 @@ struct ReaderPage {
       );
       
       // 判断返回类型
-      if (renderResult instanceof image.PixelMap) {
+      if (this.isPixelMap(renderResult)) {
         // PDF 解码器直接返回 PixelMap
-        this.currentPageImage = renderResult;
+        this.currentPageImage = renderResult as imagePixelMap.PixelMap;
       } else {
         // DjVu 解码器返回 ArrayBuffer，需要转换
         this.currentPageImage = await this.createPixelMapFromBuffer(renderResult as ArrayBuffer);
@@ -270,9 +271,20 @@ struct ReaderPage {
   }
   
   /**
+   * 判断是否为 PixelMap
+   */
+  private isPixelMap(value: Object): boolean {
+    if (!value) {
+      return false;
+    }
+    const typeStr = JSON.stringify(value);
+    return typeStr.includes('PixelMap') || typeStr.includes('pixelMap');
+  }
+  
+  /**
    * 将 ArrayBuffer 转换为 PixelMap
    */
-  private async createPixelMapFromBuffer(buffer: ArrayBuffer): Promise<image.PixelMap | null> {
+  private async createPixelMapFromBuffer(buffer: ArrayBuffer): Promise<imagePixelMap.PixelMap | null> {
     try {
       const imageSource = image.createImageSource(buffer);
       if (!imageSource) {
