@@ -19,11 +19,11 @@
 /**
  * DjVu 文档句柄结构
  */
-typedef struct {
+struct DjVuDocumentHandle {
     void* context;      // DjVu 上下文指针
     int pageCount;      // 总页数
     char* filePath;     // 文件路径
-} DjVuDocumentHandle;
+};
 
 /**
  * NAPI 方法：打开 DjVu 文档
