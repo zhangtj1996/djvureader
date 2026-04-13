@@ -5,11 +5,6 @@
       "copyCodeResource": {
         "enable": false
       }
-    },
-    "externalNativeOptions": {
-      "buildFilePath": "./src/main/cpp",
-      "cmakePath": "./src/main/cpp",
-      "headerPath": "./src/main/cpp/include"
     }
   },
   "buildOptionSet": [
