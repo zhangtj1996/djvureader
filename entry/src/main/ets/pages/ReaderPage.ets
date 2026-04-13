@@ -270,16 +270,8 @@ struct ReaderPage {
         return null;
       }
       
-      // 创建 PixelMap
-      const pixelMap = await imageSource.createPixelMap({
-        sampleSize: 1,
-        editable: true,
-        pixelFormat: image.PixelMapFormat.RGBA_8888,
-        size: {
-          width: width,
-          height: height
-        }
-      });
+      // 创建 PixelMap - 直接调用不带参数
+      const pixelMap = await imageSource.createPixelMap();
       
       return pixelMap;
     } catch (error) {
