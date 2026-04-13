@@ -1,6 +1,7 @@
 import { ReadingState, PageInfo } from '../models/DocumentInfo';
 import { DocumentService } from '../services/DocumentService';
 import { DjVuDecoder } from '../services/DjVuDecoder';
+import { PDFDecoder } from '../services/PDFDecoder';
 import { ReaderControlBar } from '../components/ReaderControlBar';
 import router from '@ohos.router';
 import image from '@ohos.multimedia.image';
@@ -193,6 +194,10 @@ struct ReaderPage {
     // 注册 DjVu 解码器
     const djvuDecoder = new DjVuDecoder();
     this.documentService.registerDecoder(djvuDecoder);
+    
+    // 注册 PDF 解码器
+    const pdfDecoder = new PDFDecoder();
+    this.documentService.registerDecoder(pdfDecoder);
   }
   
   /**
@@ -243,15 +248,21 @@ struct ReaderPage {
       const width = Math.round(pageInfo.width * this.readingState.zoomLevel);
       const height = Math.round(pageInfo.height * this.readingState.zoomLevel);
       
-      // 渲染页面
-      const imageBuffer = await decoder.renderPage(
+      // 渲染页面 - PDF 直接返回 PixelMap，DjVu 返回 ArrayBuffer
+      const renderResult = await decoder.renderPage(
         this.readingState.currentPage,
         width,
         height
       );
       
-      // 将 ArrayBuffer 转换为 PixelMap
-      this.currentPageImage = await this.createPixelMap(imageBuffer, width, height);
+      // 判断返回类型
+      if (renderResult instanceof image.PixelMap) {
+        // PDF 解码器直接返回 PixelMap
+        this.currentPageImage = renderResult;
+      } else {
+        // DjVu 解码器返回 ArrayBuffer，需要转换
+        this.currentPageImage = await this.createPixelMapFromBuffer(renderResult as ArrayBuffer);
+      }
       
     } catch (error) {
       console.error('[ReaderPage] 渲染页面失败:', error);
@@ -261,18 +272,15 @@ struct ReaderPage {
   /**
    * 将 ArrayBuffer 转换为 PixelMap
    */
-  private async createPixelMap(buffer: ArrayBuffer, width: number, height: number): Promise<image.PixelMap | null> {
+  private async createPixelMapFromBuffer(buffer: ArrayBuffer): Promise<image.PixelMap | null> {
     try {
-      // 创建 ImageSource
       const imageSource = image.createImageSource(buffer);
       if (!imageSource) {
         console.error('[ReaderPage] 创建 ImageSource 失败');
         return null;
       }
       
-      // 创建 PixelMap - 直接调用不带参数
       const pixelMap = await imageSource.createPixelMap();
-      
       return pixelMap;
     } catch (error) {
       console.error('[ReaderPage] 创建 PixelMap 失败:', error);
