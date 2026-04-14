@@ -2,13 +2,17 @@ import { ReadingState, PageInfo } from '../models/DocumentInfo';
 import { DocumentService } from '../services/DocumentService';
 import { DjVuDecoder } from '../services/DjVuDecoder';
 import { PDFDecoder } from '../services/PDFDecoder';
+import { FileService } from '../services/FileService';
 import { ReaderControlBar } from '../components/ReaderControlBar';
 import router from '@ohos.router';
 import image from '@ohos.multimedia.image';
 import imagePixelMap from '@ohos.multimedia.image';
+import { pdfViewManager, PdfView } from '@kit.PDFKit';
+import pdfService from '@hms.officeservice.pdfservice';
+import common from '@ohos.app.ability.common';
 
 /**
- * 阅读页面
+ * 阅读页面 - 支持 DjVu 和 PDF
  */
 @Entry
 @Component
@@ -20,42 +24,141 @@ struct ReaderPage {
   @State isLoading: boolean = true;
   @State errorMessage: string = '';
   @State showControlBar: boolean = true;
-  
+  @State isPdfMode: boolean = false;
+
   private documentService: DocumentService = new DocumentService();
-  private lastTouchTime: number = 0;
-  
+  private pdfController: pdfViewManager.PdfController | null = null;
+  private fileService: FileService | null = null;
+
   aboutToAppear() {
-    // 获取路由参数
     const params = router.getParams() as Record<string, string>;
     if (params) {
       this.documentPath = params['documentPath'] || '';
       this.documentName = params['documentName'] || '';
     }
-    
-    // 初始化文档服务
-    this.initDocumentService();
-    
-    // 打开文档
-    this.openDocument();
+
+    this.isPdfMode = this.documentPath.toLowerCase().endsWith('.pdf');
+
+    const context = getContext(this) as common.UIAbilityContext;
+    this.fileService = new FileService(context);
+
+    if (this.isPdfMode) {
+      this.initPdfController();
+    } else {
+      this.initDocumentService();
+      this.openDocument();
+    }
   }
-  
+
   aboutToDisappear() {
-    // 关闭文档
-    this.documentService.closeDocument();
+    if (this.fileService && this.documentPath && this.readingState.currentPage > 0) {
+      this.fileService.saveReadingProgress(this.documentPath, this.readingState.currentPage);
+    }
+
+    if (this.isPdfMode && this.pdfController) {
+      this.pdfController.releaseDocument();
+      this.pdfController = null;
+    } else {
+      this.documentService.closeDocument();
+    }
   }
-  
+
+  private initPdfController(): void {
+    this.pdfController = new pdfViewManager.PdfController();
+    this.loadPdfDocument();
+  }
+
+  private async loadPdfDocument(): Promise<void> {
+    if (!this.documentPath || !this.pdfController) {
+      this.errorMessage = '文档路径为空';
+      this.isLoading = false;
+      return;
+    }
+
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    try {
+      console.info('[ReaderPage] 加载 PDF，路径:', this.documentPath);
+
+      const parseResult = await this.pdfController.loadDocument(this.documentPath);
+
+      if (parseResult !== pdfService.ParseResult.PARSE_SUCCESS) {
+        throw new Error(`加载 PDF 失败，错误码: ${parseResult}`);
+      }
+
+      const pageCount = this.pdfController.getPageCount();
+      this.readingState.totalPages = pageCount;
+
+      if (this.fileService) {
+        const lastPage = await this.fileService.getReadingProgress(this.documentPath);
+        if (lastPage > 0 && lastPage <= pageCount) {
+          this.readingState.currentPage = lastPage;
+          this.pdfController.goToPage(lastPage - 1);
+        } else {
+          this.readingState.currentPage = 1;
+        }
+      } else {
+        this.readingState.currentPage = 1;
+      }
+
+      this.pdfController.registerPageChangedListener((pageIndex: number) => {
+        this.readingState.currentPage = pageIndex + 1;
+      });
+
+      console.info('[ReaderPage] PDF 加载成功，总页数:', pageCount);
+    } catch (error) {
+      console.error('[ReaderPage] 打开 PDF 失败:', error);
+      this.errorMessage = `打开文档失败: ${error}`;
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  private initDocumentService(): void {
+    const djvuDecoder = new DjVuDecoder();
+    this.documentService.registerDecoder(djvuDecoder);
+
+    const pdfDecoder = new PDFDecoder();
+    this.documentService.registerDecoder(pdfDecoder);
+  }
+
+  private async openDocument(): Promise<void> {
+    if (!this.documentPath) {
+      this.errorMessage = '文档路径为空';
+      this.isLoading = false;
+      return;
+    }
+
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    try {
+      const docInfo = await this.documentService.openDocument(this.documentPath);
+
+      this.readingState.totalPages = docInfo.pageCount;
+      this.readingState.currentPage = 1;
+
+      await this.renderCurrentPage();
+
+    } catch (error) {
+      console.error('[ReaderPage] 打开文档失败:', error);
+      this.errorMessage = `打开文档失败: ${error}`;
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
   build() {
-    Stack() {
-      // 文档显示区域
+    Stack({ alignContent: Alignment.Top }) {
       Column() {
         if (this.isLoading) {
-          // 加载中
           Column() {
             LoadingProgress()
               .width(48)
               .height(48)
               .color('#2196F3')
-            
+
             Text('正在加载文档...')
               .fontSize(16)
               .fontColor('#666666')
@@ -65,17 +168,16 @@ struct ReaderPage {
           .layoutWeight(1)
           .justifyContent(FlexAlign.Center)
         } else if (this.errorMessage) {
-          // 错误状态
           Column() {
             Text('⚠️')
               .fontSize(60)
-            
+
             Text(this.errorMessage)
               .fontSize(16)
               .fontColor('#FF5722')
               .margin({ top: 16 })
               .textAlign(TextAlign.Center)
-            
+
             Button('返回')
               .margin({ top: 24 })
               .onClick(() => {
@@ -86,8 +188,17 @@ struct ReaderPage {
           .layoutWeight(1)
           .justifyContent(FlexAlign.Center)
           .padding({ left: 32, right: 32 })
+        } else if (this.isPdfMode) {
+          PdfView({
+            controller: this.pdfController!,
+            pageLayout: pdfService.PageLayout.LAYOUT_SINGLE,
+            isContinuous: false,
+            showScroll: true,
+            pageFit: pdfService.PageFit.FIT_PAGE
+          })
+          .width('100%')
+          .layoutWeight(1)
         } else {
-          // 页面显示
           Stack() {
             if (this.currentPageImage) {
               Image(this.currentPageImage)
@@ -101,12 +212,10 @@ struct ReaderPage {
                 .rotate({ angle: this.readingState.rotation })
                 .gesture(
                   GestureGroup(GestureMode.Exclusive,
-                    // 单击手势 - 显示/隐藏控制栏
                     TapGesture({ count: 1 })
                       .onAction(() => {
                         this.toggleControlBar();
                       }),
-                    // 双击手势 - 缩放
                     TapGesture({ count: 2 })
                       .onAction(() => {
                         if (this.readingState.zoomLevel === 1.0) {
@@ -130,22 +239,21 @@ struct ReaderPage {
       }
       .width('100%')
       .height('100%')
-      
-      // 标题栏
+
       if (this.showControlBar) {
         Row() {
-        Button({ type: ButtonType.Circle }) {
-          Text('←')
-            .fontSize(20)
-            .fontColor('#FFFFFF')
-        }
-        .width(40)
-        .height(40)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => {
-          router.back();
-        })
-          
+          Button({ type: ButtonType.Circle }) {
+            Text('←')
+              .fontSize(20)
+              .fontColor('#FFFFFF')
+          }
+          .width(40)
+          .height(40)
+          .backgroundColor(Color.Transparent)
+          .onClick(() => {
+            router.back();
+          })
+
           Text(this.documentName)
             .fontSize(16)
             .fontColor('#FFFFFF')
@@ -160,12 +268,61 @@ struct ReaderPage {
         .backgroundColor('#80000000')
         .align(Alignment.TopStart)
       }
-      
-      // 底部控制栏
-      if (this.showControlBar && !this.isLoading && !this.errorMessage) {
+
+      if (this.isPdfMode && this.showControlBar && !this.isLoading && !this.errorMessage) {
         Column() {
           Blank()
-          
+
+          Row() {
+            Button({ type: ButtonType.Circle }) {
+              Text('◀')
+                .fontSize(18)
+                .fontColor('#FFFFFF')
+            }
+            .width(40)
+            .height(40)
+            .backgroundColor('#33000000')
+            .enabled(this.readingState.currentPage > 1)
+            .onClick(() => {
+              if (this.pdfController && this.readingState.currentPage > 1) {
+                this.pdfController.goToPage(this.readingState.currentPage - 2);
+              }
+            })
+
+            Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
+              .fontSize(16)
+              .fontColor('#FFFFFF')
+              .margin({ left: 16, right: 16 })
+
+            Button({ type: ButtonType.Circle }) {
+              Text('▶')
+                .fontSize(18)
+                .fontColor('#FFFFFF')
+            }
+            .width(40)
+            .height(40)
+            .backgroundColor('#33000000')
+            .enabled(this.readingState.currentPage < this.readingState.totalPages)
+            .onClick(() => {
+              if (this.pdfController && this.readingState.currentPage < this.readingState.totalPages) {
+                this.pdfController.goToPage(this.readingState.currentPage);
+              }
+            })
+          }
+          .width('100%')
+          .height(60)
+          .justifyContent(FlexAlign.Center)
+          .backgroundColor('#80000000')
+          .padding({ left: 16, right: 16 })
+        }
+        .width('100%')
+        .height('100%')
+      }
+
+      if (this.showControlBar && !this.isLoading && !this.errorMessage && !this.isPdfMode) {
+        Column() {
+          Blank()
+
           ReaderControlBar({
             state: $readingState,
             onPageChange: (page: number) => {
@@ -187,94 +344,41 @@ struct ReaderPage {
     .height('100%')
     .backgroundColor('#333333')
   }
-  
-  /**
-   * 初始化文档服务
-   */
-  private initDocumentService(): void {
-    // 注册 DjVu 解码器
-    const djvuDecoder = new DjVuDecoder();
-    this.documentService.registerDecoder(djvuDecoder);
-    
-    // 注册 PDF 解码器
-    const pdfDecoder = new PDFDecoder();
-    this.documentService.registerDecoder(pdfDecoder);
-  }
-  
-  /**
-   * 打开文档
-   */
-  private async openDocument(): Promise<void> {
-    if (!this.documentPath) {
-      this.errorMessage = '文档路径为空';
-      this.isLoading = false;
-      return;
-    }
-    
-    this.isLoading = true;
-    this.errorMessage = '';
-    
-    try {
-      const docInfo = await this.documentService.openDocument(this.documentPath);
-      
-      this.readingState.totalPages = docInfo.pageCount;
-      this.readingState.currentPage = 1;
-      
-      // 渲染第一页
-      await this.renderCurrentPage();
-      
-    } catch (error) {
-      console.error('[ReaderPage] 打开文档失败:', error);
-      this.errorMessage = `打开文档失败: ${error}`;
-    } finally {
-      this.isLoading = false;
-    }
-  }
-  
-  /**
-   * 渲染当前页
-   */
+
   private async renderCurrentPage(): Promise<void> {
     const decoder = this.documentService.getCurrentDecoder();
-    
+
     if (!decoder) {
       return;
     }
-    
+
     try {
-      // 获取页面信息
       const pageInfo = await decoder.getPageInfo(this.readingState.currentPage);
-      
-      // 计算渲染尺寸
+
       const width = Math.round(pageInfo.width * this.readingState.zoomLevel);
       const height = Math.round(pageInfo.height * this.readingState.zoomLevel);
-      
-      // 渲染页面
+
       const renderResult = await decoder.renderPage(
         this.readingState.currentPage,
         width,
         height
       );
-      
-      // 将渲染结果转换为 PixelMap
+
       this.currentPageImage = await this.createPixelMapFromBuffer(renderResult);
-      
+
     } catch (error) {
       console.error('[ReaderPage] 渲染页面失败:', error);
     }
   }
-  
-  /**
-   * 将 ArrayBuffer 转换为 PixelMap
-   */
+
   private async createPixelMapFromBuffer(buffer: ArrayBuffer): Promise<imagePixelMap.PixelMap | null> {
     try {
       const imageSource = image.createImageSource(buffer);
       if (!imageSource) {
-        console.error('[ReaderPage] 创建 ImageSource 失败');
+        console.error('[ReaderPage] createImageSource 返回 null');
         return null;
       }
-      
+
       const pixelMap = await imageSource.createPixelMap();
       return pixelMap;
     } catch (error) {
@@ -282,29 +386,20 @@ struct ReaderPage {
       return null;
     }
   }
-  
-  /**
-   * 跳转到指定页
-   */
+
   private async goToPage(page: number): Promise<void> {
     if (page < 1 || page > this.readingState.totalPages) {
       return;
     }
-    
+
     this.readingState.currentPage = page;
     await this.renderCurrentPage();
   }
-  
-  /**
-   * 旋转页面
-   */
+
   private rotatePage(): void {
     this.readingState.rotation = (this.readingState.rotation + 90) % 360;
   }
-  
-  /**
-   * 切换控制栏显示
-   */
+
   private toggleControlBar(): void {
     this.showControlBar = !this.showControlBar;
   }

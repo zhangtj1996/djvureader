@@ -16,11 +16,17 @@
 #define LOG_DOMAIN 0x0000
 #define LOG_TAG "DjVuDecoder"
 
+#ifndef DECLARE_NAPI_FUNCTION
+#define DECLARE_NAPI_FUNCTION(name, func) \
+    { #name, nullptr, func, nullptr, nullptr, nullptr, napi_default_method, nullptr }
+#endif
+
 /**
  * DjVu 文档句柄结构
  */
 struct DjVuDocumentHandle {
-    void* context;      // DjVu 上下文指针
+    void* context;      // ddjvu_context_t*
+    void* document;     // ddjvu_document_t*
     int pageCount;      // 总页数
     char* filePath;     // 文件路径
 };
@@ -46,23 +52,40 @@ napi_value GetPageInfo(napi_env env, napi_callback_info info);
 napi_value RenderPage(napi_env env, napi_callback_info info);
 
 /**
+ * NAPI 方法：获取总页数
+ */
+napi_value GetPageCount(napi_env env, napi_callback_info info);
+
+/**
  * 模块初始化
  */
 static napi_value Init(napi_env env, napi_value exports) {
     napi_property_descriptor desc[] = {
-        DECLARE_NAPI_FUNCTION("openDocument", OpenDocument),
-        DECLARE_NAPI_FUNCTION("closeDocument", CloseDocument),
-        DECLARE_NAPI_FUNCTION("getPageInfo", GetPageInfo),
-        DECLARE_NAPI_FUNCTION("renderPage", RenderPage),
+        { "openDocument", nullptr, OpenDocument, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "closeDocument", nullptr, CloseDocument, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "getPageInfo", nullptr, GetPageInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "renderPage", nullptr, RenderPage, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "getPageCount", nullptr, GetPageCount, nullptr, nullptr, nullptr, napi_default, nullptr },
     };
-    
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
     return exports;
 }
 
-// 模块注册
-extern "C" __attribute__((visibility("default"))) void NAPI_GetDjVuDecoder(napi_env env, napi_value exports) {
-    Init(env, exports);
+/**
+ * HarmonyOS NAPI 模块注册
+ */
+static napi_module djvuModule = {
+    .nm_version = 1,
+    .nm_flags = 0,
+    .nm_filename = nullptr,
+    .nm_register_func = Init,
+    .nm_modname = "djvu_native",
+    .nm_priv = nullptr,
+    .reserved = { 0 },
+};
+
+extern "C" __attribute__((constructor)) void RegisterDjVuModule(void) {
+    napi_module_register(&djvuModule);
 }
 
 #endif // DJVU_DECODER_H

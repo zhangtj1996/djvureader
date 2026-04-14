@@ -17,18 +17,25 @@ struct FileListPage {
   private fileService: FileService | null = null;
   
   aboutToAppear() {
-    // 初始化文件服务
-    try {
-      const context = getContext(this) as common.UIAbilityContext;
-      this.fileService = new FileService(context);
-    } catch (error) {
-      console.error('[FileListPage] 初始化失败:', error);
-      this.isLoading = false;
-      return;
+    this.initAndLoad();
+  }
+  
+  onShown() {
+    this.initAndLoad();
+  }
+  
+  private async initAndLoad(): Promise<void> {
+    if (this.fileService === null) {
+      try {
+        const context = getContext(this) as common.UIAbilityContext;
+        this.fileService = new FileService(context);
+      } catch (error) {
+        console.error('[FileListPage] 初始化失败:', error);
+        this.isLoading = false;
+        return;
+      }
     }
-    
-    // 加载文档列表
-    this.loadDocuments();
+    await this.loadDocuments();
   }
   
   build() {
