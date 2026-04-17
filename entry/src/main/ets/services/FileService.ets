@@ -2,6 +2,12 @@ import { DocumentInfo, DocumentFormat } from '../models/DocumentInfo';
 import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
 import picker from '@ohos.file.picker';
+import { fileUri } from '@kit.CoreFileKit';
+import pdfService from '@hms.officeservice.pdfservice';
+import preferences from '@ohos.data.preferences';
+
+const PREFS_NAME = 'reading_progress';
+const PREFS_KEY_PREFIX = 'page_';
 
 /**
  * 文件服务 - 管理文件列表和文件操作
@@ -20,21 +26,17 @@ export class FileService {
     const documents: DocumentInfo[] = [];
     
     try {
-      // 获取文档目录
       const docDir = directory || this.context.filesDir;
-      
-      // 列出目录中的文件
       const files = fs.listFileSync(docDir);
+      const prefs = await preferences.getPreferences(this.context, PREFS_NAME);
       
       for (const fileName of files) {
         const filePath = `${docDir}/${fileName}`;
         const stat = fs.statSync(filePath);
         
-        // 只处理文件，不处理目录
         if (stat.isFile()) {
           const format = this.detectFormat(fileName);
           
-          // 只添加支持的格式
           if (format !== DocumentFormat.UNKNOWN) {
             const info = new DocumentInfo();
             info.id = `doc_${Date.now()}_${Math.random()}`;
@@ -44,12 +46,29 @@ export class FileService {
             info.format = format;
             info.lastModified = stat.mtime;
             
+            // 读取 PDF 总页数
+            if (format === DocumentFormat.PDF) {
+              try {
+                const pdfDoc = new pdfService.PdfDocument();
+                const result = pdfDoc.loadDocument(filePath);
+                if (result === pdfService.ParseResult.PARSE_SUCCESS) {
+                  info.pageCount = pdfDoc.getPageCount();
+                }
+                pdfDoc.releaseDocument();
+              } catch (e) {
+                console.warn('[FileService] 读取 PDF 页数失败:', e);
+              }
+            }
+            
+            // 读取上次阅读进度
+            const key = PREFS_KEY_PREFIX + filePath;
+            info.lastReadPage = await prefs.get(key, 0) as number;
+            
             documents.push(info);
           }
         }
       }
       
-      // 按修改时间排序
       documents.sort((a, b) => b.lastModified - a.lastModified);
       
     } catch (error) {
@@ -59,6 +78,38 @@ export class FileService {
     return documents;
   }
   
+  async saveReadingProgress(filePath: string, page: number): Promise<void> {
+    try {
+      const prefs = await preferences.getPreferences(this.context, PREFS_NAME);
+      await prefs.put(PREFS_KEY_PREFIX + filePath, page);
+      await prefs.flush();
+    } catch (e) {
+      console.error('[FileService] 保存阅读进度失败:', e);
+    }
+  }
+  
+  async getReadingProgress(filePath: string): Promise<number> {
+    try {
+      const prefs = await preferences.getPreferences(this.context, PREFS_NAME);
+      return await prefs.get(PREFS_KEY_PREFIX + filePath, 0) as number;
+    } catch (e) {
+      console.error('[FileService] 读取阅读进度失败:', e);
+      return 0;
+    }
+  }
+
+  /**
+   * 删除文档
+   */
+  async deleteDocument(filePath: string): Promise<void> {
+    try {
+      fs.unlinkSync(filePath);
+      console.info('[FileService] 删除文档成功:', filePath);
+    } catch (e) {
+      console.error('[FileService] 删除文档失败:', e);
+    }
+  }
+
   /**
    * 选择文件
    */
@@ -72,12 +123,105 @@ export class FileService {
       const uris = await documentPicker.select(documentSelectOptions);
       
       if (uris && uris.length > 0) {
-        return uris[0];
+        const uri = uris[0];
+        console.info('[FileService] 选择文件 URI:', uri);
+        
+        // 如果是 file:// 路径，使用 fileUri 转换为沙箱路径
+        if (uri.startsWith('file://')) {
+          try {
+            const sandboxPath = new fileUri.FileUri(uri).path;
+            console.info('[FileService] file:// URI 转换为沙箱路径:', sandboxPath);
+            // 如果文件已在 filesDir 内，直接返回
+            if (sandboxPath.startsWith(this.context.filesDir)) {
+              return sandboxPath;
+            }
+            // 否则复制到 filesDir，使其出现在列表中
+            const fileName = sandboxPath.substring(sandboxPath.lastIndexOf('/') + 1);
+            const destPath = `${this.context.filesDir}/${fileName}`;
+            fs.copyFileSync(sandboxPath, destPath);
+            console.info('[FileService] 文件已复制到 filesDir:', destPath);
+            return destPath;
+          } catch (e) {
+            console.warn('[FileService] URI 转换/复制失败:', e);
+          }
+        }
+        
+        // 如果是 content:// URI，尝试复制到应用目录
+        if (uri.startsWith('content://')) {
+          const copiedPath = await this.copyContentUriToFile(uri);
+          if (copiedPath) {
+            return copiedPath;
+          }
+        }
+        
+        // 返回原始 URI
+        return uri;
       }
       
       return null;
     } catch (error) {
       console.error('[FileService] 选择文件失败:', error);
+      return null;
+    }
+  }
+
+  /**
+   * 将 content:// URI 的内容复制到应用文件目录
+   */
+  private async copyContentUriToFile(uri: string): Promise<string | null> {
+    try {
+      // 提取文件名
+      const segments = uri.split('/');
+      let fileName = segments[segments.length - 1];
+      
+      // 如果文件名无效，生成一个唯一名称
+      if (!fileName || !fileName.includes('.')) {
+        fileName = `temp_document_${Date.now()}.pdf`;
+      }
+      
+      const destPath = `${this.context.filesDir}/${fileName}`;
+      
+      // 使用 fs.openSync 打开 content:// URI
+      const srcFile = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+      const srcFd = srcFile.fd;
+      
+      // 获取文件大小
+      let fileSize: number = 0;
+      try {
+        const statInfo = fs.statSync(uri);
+        fileSize = statInfo.size;
+      } catch (e) {
+        console.warn('[FileService] 无法获取文件大小，使用默认大小');
+        fileSize = 1024 * 1024; // 默认 1MB
+      }
+      
+      // 创建目标文件
+      const destFile = fs.openSync(destPath, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE);
+      const destFd = destFile.fd;
+      
+      // 复制文件内容
+      const bufferSize = 4096;
+      let totalRead: number = 0;
+      
+      while (totalRead < fileSize) {
+        const buffer = new ArrayBuffer(bufferSize);
+        const readLen = fs.readSync(srcFd, buffer);
+        if (readLen > 0) {
+          fs.writeSync(destFd, buffer, { offset: 0, length: readLen });
+          totalRead = totalRead + readLen;
+        } else {
+          break;
+        }
+      }
+      
+      // 关闭文件
+      fs.closeSync(srcFile);
+      fs.closeSync(destFile);
+      
+      console.info('[FileService] 文件已复制到:', destPath, '大小:', totalRead);
+      return destPath;
+    } catch (error) {
+      console.error('[FileService] 复制文件失败:', error);
       return null;
     }
   }

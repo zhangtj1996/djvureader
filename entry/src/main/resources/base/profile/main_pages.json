@@ -2,6 +2,7 @@
   "src": [
     "pages/Index",
     "pages/FileListPage",
-    "pages/ReaderPage"
+    "pages/ReaderPage",
+    "pages/CopyrightPage"
   ]
 }

@@ -7,10 +7,10 @@ import { DocumentInfo, DocumentFormat } from '../models/DocumentInfo';
 export struct DocumentCard {
   @Prop document: DocumentInfo = new DocumentInfo();
   onCardClick: (doc: DocumentInfo) => void = () => {};
+  onCardDelete: (doc: DocumentInfo) => void = () => {};
   
   build() {
     Column() {
-      // 文档图标
       Row() {
         Image(this.getFormatIcon())
           .width(40)
@@ -18,7 +18,6 @@ export struct DocumentCard {
           .margin({ right: 12 })
         
         Column() {
-          // 文档名称
           Text(this.document.name)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
@@ -26,22 +25,33 @@ export struct DocumentCard {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
           
-          // 文档信息
           Row() {
             Text(this.getFormatText())
               .fontSize(12)
               .fontColor('#666666')
               .margin({ right: 8 })
             
-            Text(`${this.document.pageCount} 页`)
-              .fontSize(12)
-              .fontColor('#666666')
-              .margin({ right: 8 })
+            if (this.document.lastReadPage > 0) {
+              Text(`已读 ${this.document.lastReadPage} / ${this.document.pageCount} 页`)
+                .fontSize(12)
+                .fontColor('#4CAF50')
+            } else {
+              Text(`${this.document.pageCount} 页`)
+                .fontSize(12)
+                .fontColor('#666666')
+            }
           }
           .margin({ top: 4 })
         }
         .layoutWeight(1)
         .alignItems(HorizontalAlign.Start)
+        
+        Text('🗑')
+          .fontSize(20)
+          .margin({ left: 8 })
+          .onClick(() => {
+            this.onCardDelete(this.document);
+          })
       }
       .width('100%')
       .padding(16)
@@ -60,7 +70,7 @@ export struct DocumentCard {
    */
   private getFormatIcon(): Resource {
     // 使用现有资源作为占位符
-    return $r('app.media.startIcon');
+    return $r('app.media.foreground');
   }
   
   /**

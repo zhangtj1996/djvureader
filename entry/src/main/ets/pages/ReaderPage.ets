@@ -10,6 +10,7 @@ import imagePixelMap from '@ohos.multimedia.image';
 import { pdfViewManager, PdfView } from '@kit.PDFKit';
 import pdfService from '@hms.officeservice.pdfservice';
 import common from '@ohos.app.ability.common';
+import promptAction from '@ohos.promptAction';
 
 /**
  * 阅读页面 - 支持 DjVu 和 PDF
@@ -51,14 +52,17 @@ struct ReaderPage {
   }
 
   aboutToDisappear() {
-    if (this.fileService && this.documentPath && this.readingState.currentPage > 0) {
-      this.fileService.saveReadingProgress(this.documentPath, this.readingState.currentPage);
+    const currentPage = this.readingState.currentPage;
+    const docPath = this.documentPath;
+    
+    if (this.fileService && docPath && currentPage > 0) {
+      this.fileService.saveReadingProgress(docPath, currentPage);
     }
 
     if (this.isPdfMode && this.pdfController) {
       this.pdfController.releaseDocument();
       this.pdfController = null;
-    } else {
+    } else if (this.documentService) {
       this.documentService.closeDocument();
     }
   }
@@ -137,7 +141,17 @@ struct ReaderPage {
       const docInfo = await this.documentService.openDocument(this.documentPath);
 
       this.readingState.totalPages = docInfo.pageCount;
-      this.readingState.currentPage = 1;
+
+      if (this.fileService) {
+        const lastPage = await this.fileService.getReadingProgress(this.documentPath);
+        if (lastPage > 0 && lastPage <= docInfo.pageCount) {
+          this.readingState.currentPage = lastPage;
+        } else {
+          this.readingState.currentPage = 1;
+        }
+      } else {
+        this.readingState.currentPage = 1;
+      }
 
       await this.renderCurrentPage();
 
@@ -150,109 +164,16 @@ struct ReaderPage {
   }
 
   build() {
-    Stack({ alignContent: Alignment.Top }) {
-      Column() {
-        if (this.isLoading) {
-          Column() {
-            LoadingProgress()
-              .width(48)
-              .height(48)
-              .color('#2196F3')
-
-            Text('正在加载文档...')
-              .fontSize(16)
-              .fontColor('#666666')
-              .margin({ top: 16 })
-          }
-          .width('100%')
-          .layoutWeight(1)
-          .justifyContent(FlexAlign.Center)
-        } else if (this.errorMessage) {
-          Column() {
-            Text('⚠️')
-              .fontSize(60)
-
-            Text(this.errorMessage)
-              .fontSize(16)
-              .fontColor('#FF5722')
-              .margin({ top: 16 })
-              .textAlign(TextAlign.Center)
-
-            Button('返回')
-              .margin({ top: 24 })
-              .onClick(() => {
-                router.back();
-              })
-          }
-          .width('100%')
-          .layoutWeight(1)
-          .justifyContent(FlexAlign.Center)
-          .padding({ left: 32, right: 32 })
-        } else if (this.isPdfMode) {
-          PdfView({
-            controller: this.pdfController!,
-            pageLayout: pdfService.PageLayout.LAYOUT_SINGLE,
-            isContinuous: false,
-            showScroll: true,
-            pageFit: pdfService.PageFit.FIT_PAGE
-          })
-          .width('100%')
-          .layoutWeight(1)
-        } else {
-          Stack() {
-            if (this.currentPageImage) {
-              Image(this.currentPageImage)
-                .width('100%')
-                .height('100%')
-                .objectFit(ImageFit.Contain)
-                .scale({
-                  x: this.readingState.zoomLevel,
-                  y: this.readingState.zoomLevel
-                })
-                .rotate({ angle: this.readingState.rotation })
-                .gesture(
-                  GestureGroup(GestureMode.Exclusive,
-                    TapGesture({ count: 1 })
-                      .onAction(() => {
-                        this.toggleControlBar();
-                      }),
-                    TapGesture({ count: 2 })
-                      .onAction(() => {
-                        if (this.readingState.zoomLevel === 1.0) {
-                          this.readingState.zoomLevel = 2.0;
-                        } else {
-                          this.readingState.zoomLevel = 1.0;
-                        }
-                      })
-                  )
-                )
-            } else {
-              Text('加载页面失败')
-                .fontSize(16)
-                .fontColor('#999999')
-            }
-          }
-          .width('100%')
-          .layoutWeight(1)
-          .backgroundColor('#333333')
-        }
-      }
-      .width('100%')
-      .height('100%')
-
+    Column() {
       if (this.showControlBar) {
         Row() {
-          Button({ type: ButtonType.Circle }) {
-            Text('←')
-              .fontSize(20)
-              .fontColor('#FFFFFF')
-          }
-          .width(40)
-          .height(40)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => {
-            router.back();
-          })
+          Text('←')
+            .fontSize(24)
+            .fontColor('#FFFFFF')
+            .onClick(() => {
+              router.back();
+            })
+            .padding(12)
 
           Text(this.documentName)
             .fontSize(16)
@@ -260,89 +181,163 @@ struct ReaderPage {
             .layoutWeight(1)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .margin({ left: 8, right: 8 })
         }
         .width('100%')
         .height(56)
         .padding({ left: 8, right: 16 })
         .backgroundColor('#80000000')
-        .align(Alignment.TopStart)
       }
 
-      if (this.isPdfMode && this.showControlBar && !this.isLoading && !this.errorMessage) {
+      if (this.isLoading) {
         Column() {
-          Blank()
+          LoadingProgress()
+            .width(48)
+            .height(48)
+            .color('#2196F3')
 
-          Row() {
-            Button({ type: ButtonType.Circle }) {
-              Text('◀')
-                .fontSize(18)
-                .fontColor('#FFFFFF')
-            }
-            .width(40)
-            .height(40)
-            .backgroundColor('#33000000')
-            .enabled(this.readingState.currentPage > 1)
+          Text('正在加载文档...')
+            .fontSize(16)
+            .fontColor('#666666')
+            .margin({ top: 16 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+      } else if (this.errorMessage) {
+        Column() {
+          Text('⚠️')
+            .fontSize(60)
+
+          Text(this.errorMessage)
+            .fontSize(16)
+            .fontColor('#FF5722')
+            .margin({ top: 16 })
+            .textAlign(TextAlign.Center)
+
+          Button('返回')
+            .margin({ top: 24 })
             .onClick(() => {
-              if (this.pdfController && this.readingState.currentPage > 1) {
-                this.pdfController.goToPage(this.readingState.currentPage - 2);
-              }
+              router.back();
             })
-
-            Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .padding({ left: 32, right: 32 })
+      } else if (this.isPdfMode) {
+        PdfView({
+          controller: this.pdfController!,
+          pageLayout: pdfService.PageLayout.LAYOUT_SINGLE,
+          isContinuous: false,
+          showScroll: true,
+          pageFit: pdfService.PageFit.FIT_PAGE
+        })
+        .width('100%')
+        .layoutWeight(1)
+      } else {
+        Stack() {
+          if (this.currentPageImage) {
+            Image(this.currentPageImage)
+              .width('100%')
+              .height('100%')
+              .objectFit(ImageFit.Contain)
+              .scale({
+                x: this.readingState.zoomLevel,
+                y: this.readingState.zoomLevel
+              })
+              .rotate({ angle: this.readingState.rotation })
+              .gesture(
+                GestureGroup(GestureMode.Exclusive,
+                  TapGesture({ count: 1 })
+                    .onAction(() => {
+                      this.toggleControlBar();
+                    }),
+                  TapGesture({ count: 2 })
+                    .onAction(() => {
+                      if (this.readingState.zoomLevel === 1.0) {
+                        this.readingState.zoomLevel = 2.0;
+                      } else {
+                        this.readingState.zoomLevel = 1.0;
+                      }
+                    })
+                )
+              )
+          } else {
+            Text('加载页面失败')
               .fontSize(16)
-              .fontColor('#FFFFFF')
-              .margin({ left: 16, right: 16 })
-
-            Button({ type: ButtonType.Circle }) {
-              Text('▶')
-                .fontSize(18)
-                .fontColor('#FFFFFF')
-            }
-            .width(40)
-            .height(40)
-            .backgroundColor('#33000000')
-            .enabled(this.readingState.currentPage < this.readingState.totalPages)
-            .onClick(() => {
-              if (this.pdfController && this.readingState.currentPage < this.readingState.totalPages) {
-                this.pdfController.goToPage(this.readingState.currentPage);
-              }
-            })
+              .fontColor('#999999')
           }
-          .width('100%')
-          .height(60)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor('#80000000')
-          .padding({ left: 16, right: 16 })
         }
         .width('100%')
-        .height('100%')
+        .layoutWeight(1)
+        .backgroundColor('#333333')
       }
 
-      if (this.showControlBar && !this.isLoading && !this.errorMessage && !this.isPdfMode) {
-        Column() {
-          Blank()
+      if (this.showControlBar && !this.isLoading && !this.errorMessage) {
+        Row() {
+          Text('◀')
+            .fontSize(24)
+            .fontColor('#FFFFFF')
+            .padding(12)
+            .onClick(() => {
+              this.prevPage();
+            })
 
-          ReaderControlBar({
-            state: $readingState,
-            onPageChange: (page: number) => {
-              this.goToPage(page);
-            },
-            onZoomChange: (zoom: number) => {
-              this.readingState.zoomLevel = zoom;
-            },
-            onRotate: () => {
-              this.rotatePage();
-            }
-          })
+          Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
+            .fontSize(16)
+            .fontColor('#FFFFFF')
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              this.showPageJumpDialog();
+            })
+
+          Text('▶')
+            .fontSize(24)
+            .fontColor('#FFFFFF')
+            .padding(12)
+            .onClick(() => {
+              this.nextPage();
+            })
         }
         .width('100%')
-        .height('100%')
+        .height(56)
+        .padding({ left: 16, right: 16 })
+        .backgroundColor('#80000000')
       }
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#333333')
+  }
+
+  private prevPage(): void {
+    if (this.readingState.currentPage > 1) {
+      if (this.isPdfMode && this.pdfController) {
+        this.pdfController.goToPage(this.readingState.currentPage - 2);
+        this.readingState.currentPage--;
+      } else {
+        this.goToPage(this.readingState.currentPage - 1);
+      }
+    }
+  }
+
+  private nextPage(): void {
+    if (this.readingState.currentPage < this.readingState.totalPages) {
+      if (this.isPdfMode && this.pdfController) {
+        this.pdfController.goToPage(this.readingState.currentPage);
+        this.readingState.currentPage++;
+      } else {
+        this.goToPage(this.readingState.currentPage + 1);
+      }
+    }
+  }
+
+  private showPageJumpDialog(): void {
+    promptAction.showToast({
+      message: `当前第 ${this.readingState.currentPage} 页，共 ${this.readingState.totalPages} 页`,
+      duration: 2000
+    });
   }
 
   private async renderCurrentPage(): Promise<void> {
@@ -391,7 +386,6 @@ struct ReaderPage {
     if (page < 1 || page > this.readingState.totalPages) {
       return;
     }
-
     this.readingState.currentPage = page;
     await this.renderCurrentPage();
   }
@@ -399,7 +393,7 @@ struct ReaderPage {
   private rotatePage(): void {
     this.readingState.rotation = (this.readingState.rotation + 90) % 360;
   }
-
+  
   private toggleControlBar(): void {
     this.showControlBar = !this.showControlBar;
   }

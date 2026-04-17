@@ -10,6 +10,7 @@ export class DocumentInfo {
   format: DocumentFormat = DocumentFormat.UNKNOWN;
   lastModified: number = 0;
   coverPath: string = '';
+  lastReadPage: number = 0;
 }
 
 /**

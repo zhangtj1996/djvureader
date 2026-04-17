@@ -31,6 +31,18 @@ struct Index {
             console.error('路由跳转失败:', error);
           });
         })
+      
+      Text('版权信息')
+        .fontSize(14)
+        .fontColor('#999999')
+        .margin({ top: 32 })
+        .onClick(() => {
+          router.pushUrl({
+            url: 'pages/CopyrightPage'
+          }).catch((error: Error) => {
+            console.error('路由跳转失败:', error);
+          });
+        })
     }
     .width('100%')
     .height('100%')

@@ -161,7 +161,11 @@ export class DjVuDecoder implements IDocumentDecoder {
   }
 
   async openDocument(path: string): Promise<DocumentInfo> {
-    this.nativeModule = await this.loadNativeModule();
+    if (!this.nativeModule) {
+      console.info('[DjVuDecoder] Native module not loaded, attempting to load...');
+      this.nativeModule = await this.loadNativeModule();
+    }
+    
     this.totalPages = parseDjVuPageCount(path);
 
     if (this.nativeModule) {
@@ -169,8 +173,21 @@ export class DjVuDecoder implements IDocumentDecoder {
         console.info('[DjVuDecoder] Calling native openDocument with path:', path);
         const result = this.nativeModule.openDocument(path);
         console.info('[DjVuDecoder] Native openDocument returned:', JSON.stringify(result));
-        this.documentHandle = result.handle;
-        this.totalPages = result.pageCount;
+        
+        this.documentHandle = Number(result.handle) || 0;
+        
+        if (result.pageCount !== undefined && result.pageCount !== null && Number(result.pageCount) > 0) {
+          this.totalPages = Number(result.pageCount);
+          console.info('[DjVuDecoder] Got pageCount from result.pageCount:', this.totalPages);
+        } else if (this.documentHandle > 0) {
+          this.totalPages = this.nativeModule.getPageCount(this.documentHandle);
+          console.info('[DjVuDecoder] Got pageCount from getPageCount:', this.totalPages);
+        }
+        
+        if (this.totalPages <= 0) {
+          this.totalPages = 1;
+        }
+        
         console.info('[DjVuDecoder] Opened with native, handle:', this.documentHandle, 'pages:', this.totalPages);
       } catch (e) {
         console.error('[DjVuDecoder] Native openDocument failed with error:', e);

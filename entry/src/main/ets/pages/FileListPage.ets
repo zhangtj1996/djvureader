@@ -18,10 +18,33 @@ struct FileListPage {
   
   aboutToAppear() {
     this.initAndLoad();
+    this.checkAutoOpenFile();
   }
   
   onShown() {
     this.initAndLoad();
+    this.checkAutoOpenFile();
+  }
+  
+  onPageShow() {
+    this.initAndLoad();
+    this.checkAutoOpenFile();
+  }
+  
+  private checkAutoOpenFile(): void {
+    const openFilePath = AppStorage.get<string>('openFilePath');
+    if (openFilePath && openFilePath.length > 0) {
+      console.info('[FileListPage] Auto opening file:', openFilePath);
+      AppStorage.set('openFilePath', '');
+      
+      setTimeout(() => {
+        const doc = new DocumentInfo();
+        doc.id = `doc_${Date.now()}`;
+        doc.name = openFilePath.substring(openFilePath.lastIndexOf('/') + 1);
+        doc.path = openFilePath;
+        this.openDocument(doc);
+      }, 100);
+    }
   }
   
   private async initAndLoad(): Promise<void> {
@@ -74,6 +97,18 @@ struct FileListPage {
           .onChange((value: string) => {
             this.searchText = value;
           })
+          .onSubmit((enterKey: EnterKeyType) => {
+            console.info('[FileListPage] Search submitted:', this.searchText);
+          })
+        
+        if (this.searchText) {
+          Text('×')
+            .fontSize(18)
+            .fontColor('#999999')
+            .onClick(() => {
+              this.searchText = '';
+            })
+        }
       }
       .width('100%')
       .height(48)
@@ -120,12 +155,15 @@ struct FileListPage {
       } else {
         // 文档列表
         List() {
-          ForEach((this.searchText ? this.filteredDocuments : this.documents) || [], (doc: DocumentInfo) => {
+          ForEach(this.getDisplayedDocuments(), (doc: DocumentInfo) => {
             ListItem() {
               DocumentCard({
                 document: doc,
                 onCardClick: (document: DocumentInfo) => {
                   this.openDocument(document);
+                },
+                onCardDelete: (document: DocumentInfo) => {
+                  this.deleteDocument(document);
                 }
               })
             }
@@ -147,13 +185,20 @@ struct FileListPage {
    */
   private async loadDocuments(): Promise<void> {
     if (!this.fileService) {
-      return;
+      try {
+        const context = getContext(this) as common.UIAbilityContext;
+        this.fileService = new FileService(context);
+      } catch (error) {
+        console.error('[FileListPage] 初始化失败:', error);
+        return;
+      }
     }
     
     this.isLoading = true;
     
     try {
-      this.documents = await this.fileService.getDocumentList();
+      const docs = await this.fileService.getDocumentList();
+      this.documents = docs;
     } catch (error) {
       console.error('[FileListPage] 加载文档列表失败:', error);
     } finally {
@@ -173,7 +218,8 @@ struct FileListPage {
       const filePath = await this.fileService.selectFile();
       
       if (filePath) {
-        // 直接打开选中的文件
+        await this.loadDocuments();
+        
         const doc = new DocumentInfo();
         doc.id = `doc_${Date.now()}`;
         doc.name = filePath.substring(filePath.lastIndexOf('/') + 1);
@@ -200,9 +246,25 @@ struct FileListPage {
   }
   
   /**
-   * 过滤后的文档列表
+   * 删除文档
    */
-  private get filteredDocuments(): DocumentInfo[] {
+  private async deleteDocument(doc: DocumentInfo): Promise<void> {
+    if (!this.fileService) {
+      return;
+    }
+    
+    try {
+      await this.fileService.deleteDocument(doc.path);
+      await this.loadDocuments();
+    } catch (error) {
+      console.error('[FileListPage] 删除文档失败:', error);
+    }
+  }
+  
+  /**
+   * 获取文档列表（支持搜索过滤）
+   */
+  private getDisplayedDocuments(): DocumentInfo[] {
     if (!this.documents) {
       return [];
     }

@@ -1,0 +1,16 @@
+--- ohpm install output ---
+install completed in 0s 206ms
+
+(node:122340) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+--- build init output ---
+> D:\Users\lenovo\AppData\Local\Huawei\DevEco Studio\tools\node\node.exe D:\Users\lenovo\AppData\Local\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.js --sync -p product=default --analyze=normal --parallel --incremental --no-daemon
+
+> hvigor Finished :entry:init... after 3 ms 
+> hvigor Finished ::init... after 1 ms 
+
+
+Process finished with exit code 0
+

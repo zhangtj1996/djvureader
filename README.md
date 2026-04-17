@@ -42,7 +42,7 @@ entry/src/main/
 ### 1. 下载 DjVuLibre 源码
 
 ```bash
-git clone https://gitlab.com/kornel-djvulibre/djvulibre.git
+git clone https://github.com/DjVuLibre/DjVuLibre.git
 ```
 
 ### 2. 编译 DjVuLibre 为 HarmonyOS 兼容库
@@ -171,11 +171,9 @@ documentService.registerDecoder(newDecoder);
 
 ## 许可证
 
-MIT License
+GPL v2
 
 ## 参考资料
-
 - [DjVuLibre 官方网站](http://djvu.sourceforge.net/)
-- [DjVuLibre 源码](https://gitlab.com/kornel-djvulibre/djvulibre)
 - [HarmonyOS 开发文档](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/)
 - [ArkUI 组件参考](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/)

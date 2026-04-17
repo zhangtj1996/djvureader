@@ -1,0 +1,5 @@
+{
+  "source_dir": "./src/main/cpp",
+  "cmake_path": "./src/main/cpp/CMakeLists.txt",
+  "build_output_dir": "./build"
+}

@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "C:\\Users\\lenovo\\.ohos\\config\\default_djvureader_ZkKB_J16E5gsVPw7UreFIxSQsW13FnGMEB9OFJrkVW4=.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001BB299EF3FCD863A15C9B2E33705F591D17699B9819E017FF80E52FFBFB215D418C6BCEE8F414DBE",
-          "profile": "C:\\Users\\lenovo\\.ohos\\config\\default_djvureader_ZkKB_J16E5gsVPw7UreFIxSQsW13FnGMEB9OFJrkVW4=.p7b",
+          "storeFile": "C:/Users/lenovo/djvukeystore.p12",
+          "storePassword": "0000001D1E8DA26039AAED35FB4A5230F439953E329C6823E72DDF48CBF0B398D2F4B09F4742BB5048C278C74B",
+          "keyAlias": "djvu",
+          "keyPassword": "0000001D25F2264618CAF000C02DA487887E12B4FF4EFAC7F535777B20999F7CE58611D1FA3C49A182BD00B75F",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\lenovo\\.ohos\\config\\default_djvureader_ZkKB_J16E5gsVPw7UreFIxSQsW13FnGMEB9OFJrkVW4=.p12",
-          "storePassword": "0000001BC82B53B9B58DAE1F71B04D98F2F36DBDA5D2BA5E79E91073E76C346E9811C4C2353FD03D589552"
+          "profile": "D:/deveco_cert/release_profileRelease.p7b",
+          "certpath": "D:/deveco_cert/release_cert.cer"
         }
       }
     ],
@@ -25,7 +25,7 @@
         "buildOption": {
           "strictMode": {
             "caseSensitiveCheck": true,
-            "useNormalizedOHMUrl": true
+            "useNormalizedOHMUrl": false
           }
         }
       }

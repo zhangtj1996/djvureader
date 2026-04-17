@@ -1,10 +1,10 @@
 {
   "app": {
-    "bundleName": "com.example.djvureader",
-    "vendor": "example",
+    "bundleName": "com.kuang.djvureader",
+    "vendor": "kuang",
     "versionCode": 1000000,
     "versionName": "1.0.0",
-    "icon": "$media:layered_image",
+    "icon": "$media:foreground",
     "label": "$string:app_name"
   }
 }

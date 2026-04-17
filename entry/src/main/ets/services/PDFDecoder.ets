@@ -1,14 +1,14 @@
 import { IDocumentDecoder } from './DocumentService';
 import { DocumentInfo, DocumentFormat, PageInfo } from '../models/DocumentInfo';
+import { pdfViewManager } from '@kit.PDFKit';
+import pdfService from '@hms.officeservice.pdfservice';
+import image from '@ohos.multimedia.image';
 
 /**
- * PDF 解码器 - 使用 HarmonyOS 原生 PDFKit
- * 
- * 注意：PDFKit API 可能因 SDK 版本而异，如有问题请查阅官方文档
+ * PDF 解码器 - 使用 HarmonyOS PDFKit
  */
 export class PDFDecoder implements IDocumentDecoder {
-  // 占位符，实际使用时需要根据 SDK API 调整
-  private pdfDocument: Object | null = null;
+  private pdfController: pdfViewManager.PdfController | null = null;
   private totalPages: number = 0;
   private documentPath: string = '';
   
@@ -17,12 +17,19 @@ export class PDFDecoder implements IDocumentDecoder {
    */
   async openDocument(path: string): Promise<DocumentInfo> {
     try {
-      // TODO: 根据实际 SDK API 实现 PDF 文档加载
-      // 示例代码（可能需要调整）：
-      // const pdfModule = require('@kit.PDFKit');
-      // this.pdfDocument = await pdfModule.loadDocument(path);
+      // 创建 PdfController
+      this.pdfController = new pdfViewManager.PdfController();
       
-      this.totalPages = 0; // 实际应从 PDF 文档获取
+      // 加载文档
+      const parseResult = await this.pdfController.loadDocument(path);
+      
+      // 检查解析结果
+      if (parseResult !== pdfService.ParseResult.PARSE_SUCCESS) {
+        const errorMsg = this.getParseErrorMessage(parseResult);
+        throw new Error(`加载 PDF 失败: ${errorMsg}`);
+      }
+      
+      this.totalPages = this.pdfController.getPageCount();
       this.documentPath = path;
       
       const info = new DocumentInfo();
@@ -42,12 +49,32 @@ export class PDFDecoder implements IDocumentDecoder {
   }
   
   /**
+   * 获取解析错误的描述信息
+   */
+  private getParseErrorMessage(result: pdfService.ParseResult): string {
+    switch (result) {
+      case pdfService.ParseResult.PARSE_ERROR_FILE:
+        return '文件错误';
+      case pdfService.ParseResult.PARSE_ERROR_FORMAT:
+        return '格式错误';
+      case pdfService.ParseResult.PARSE_ERROR_PASSWORD:
+        return '密码错误';
+      case pdfService.ParseResult.PARSE_ERROR_HANDLER:
+        return '处理器错误';
+      case pdfService.ParseResult.PARSE_ERROR_CERT:
+        return '证书错误';
+      default:
+        return '未知错误';
+    }
+  }
+  
+  /**
    * 关闭文档
    */
   async closeDocument(): Promise<void> {
-    if (this.pdfDocument) {
-      // TODO: 关闭 PDF 文档
-      this.pdfDocument = null;
+    if (this.pdfController) {
+      this.pdfController.releaseDocument();
+      this.pdfController = null;
     }
     this.totalPages = 0;
     this.documentPath = '';
@@ -59,9 +86,9 @@ export class PDFDecoder implements IDocumentDecoder {
   async getPageInfo(pageNumber: number): Promise<PageInfo> {
     const pageInfo = new PageInfo();
     pageInfo.pageNumber = pageNumber;
-    // TODO: 实际应从 PDF 页面获取尺寸
-    pageInfo.width = 595;   // A4 默认宽度
-    pageInfo.height = 842;  // A4 默认高度
+    // PDF 默认 A4 尺寸 (72 DPI)
+    pageInfo.width = 595;
+    pageInfo.height = 842;
     pageInfo.dpi = 72;
     return pageInfo;
   }
@@ -70,16 +97,42 @@ export class PDFDecoder implements IDocumentDecoder {
    * 渲染页面为图片
    */
   async renderPage(pageNumber: number, width: number, height: number): Promise<ArrayBuffer> {
-    // TODO: 实现 PDF 页面渲染
-    // 返回空白图片作为占位
-    const buffer = new ArrayBuffer(width * height * 4);
-    const pixels = new Uint8Array(buffer);
-    for (let i = 0; i < pixels.length; i += 4) {
-      pixels[i] = 255;     // R
-      pixels[i + 1] = 255; // G
-      pixels[i + 2] = 255; // B
-      pixels[i + 3] = 255; // A
+    if (!this.pdfController) {
+      throw new Error('PDF 文档未打开');
     }
+    
+    try {
+      // 获取页面 PixelMap (页码从0开始)
+      const pixelMap = await this.pdfController.getPagePixelMap(pageNumber - 1, true);
+      
+      // 将 PixelMap 转换为 ArrayBuffer (PNG 格式)
+      const buffer = await this.pixelMapToArrayBuffer(pixelMap);
+      
+      return buffer;
+    } catch (error) {
+      const errMsg = error instanceof Error ? error.message : String(error);
+      console.error('[PDFDecoder] 渲染页面失败:', errMsg);
+      throw new Error(`渲染页面失败: ${errMsg}`);
+    }
+  }
+  
+  /**
+   * 将 PixelMap 转换为 ArrayBuffer (PNG 格式)
+   */
+  private async pixelMapToArrayBuffer(pixelMap: image.PixelMap): Promise<ArrayBuffer> {
+    const imagePackerApi = image.createImagePacker();
+    const packOptions: image.PackingOption = {
+      format: 'image/png',
+      quality: 100
+    };
+    
+    const data = await imagePackerApi.packing(pixelMap, packOptions);
+    
+    // 创建 ArrayBuffer 副本
+    const buffer = new ArrayBuffer(data.byteLength);
+    const uint8Array = new Uint8Array(buffer);
+    uint8Array.set(new Uint8Array(data));
+    
     return buffer;
   }
   
