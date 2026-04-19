@@ -23,6 +23,8 @@ struct ReaderPage {
   @State showControlBar: boolean = true;
   @State isPdfMode: boolean = false;
   @StorageLink('refreshCounter') refreshCounter: number = 0;
+  @State displayZoomLevel: number = 1.0;
+  @State isPinching: boolean = false;
 
   private documentService: DocumentService = new DocumentService();
   private pdfController: pdfViewManager.PdfController | null = null;
@@ -265,23 +267,34 @@ struct ReaderPage {
               .height('100%')
               .objectFit(ImageFit.Contain)
               .scale({
-                x: this.readingState.zoomLevel,
-                y: this.readingState.zoomLevel
+                x: this.displayZoomLevel,
+                y: this.displayZoomLevel
               })
               .rotate({ angle: this.readingState.rotation })
               .gesture(
-                GestureGroup(GestureMode.Exclusive,
+                GestureGroup(GestureMode.Parallel,
                   TapGesture({ count: 1 })
                     .onAction(() => {
                       this.toggleControlBar();
                     }),
                   TapGesture({ count: 2 })
                     .onAction(() => {
-                      if (this.readingState.zoomLevel === 1.0) {
-                        this.readingState.zoomLevel = 2.0;
-                      } else {
-                        this.readingState.zoomLevel = 1.0;
-                      }
+                      this.toggleZoomLevel();
+                    }),
+                  PinchGesture()
+                    .onActionStart(() => {
+                      this.isPinching = true;
+                    })
+                    .onActionUpdate((event: GestureEvent) => {
+                      const newZoom = this.readingState.zoomLevel * event.scale;
+                      this.displayZoomLevel = Math.min(Math.max(newZoom, 0.5), 4.0);
+                    })
+                    .onActionEnd((event: GestureEvent) => {
+                      this.isPinching = false;
+                      const finalZoom = this.readingState.zoomLevel * event.scale;
+                      this.readingState.zoomLevel = Math.min(Math.max(finalZoom, 0.5), 4.0);
+                      this.displayZoomLevel = this.readingState.zoomLevel;
+                      this.renderCurrentPage();
                     })
                 )
               )
@@ -298,6 +311,16 @@ struct ReaderPage {
 
       if (this.showControlBar && !this.isLoading && !this.errorMessage) {
         Row() {
+          if (!this.isPdfMode) {
+            Text('−')
+              .fontSize(24)
+              .fontColor('#FFFFFF')
+              .padding(12)
+              .onClick(() => {
+                this.zoomOut();
+              })
+          }
+
           Text('◀')
             .fontSize(24)
             .fontColor('#FFFFFF')
@@ -322,6 +345,16 @@ struct ReaderPage {
             .onClick(() => {
               this.nextPage();
             })
+
+          if (!this.isPdfMode) {
+            Text('+')
+              .fontSize(24)
+              .fontColor('#FFFFFF')
+              .padding(12)
+              .onClick(() => {
+                this.zoomIn();
+              })
+          }
         }
         .width('100%')
         .height(56)
@@ -413,5 +446,33 @@ struct ReaderPage {
 
   private toggleControlBar(): void {
     this.showControlBar = !this.showControlBar;
+  }
+
+  private toggleZoomLevel(): void {
+    if (this.readingState.zoomLevel === 1.0) {
+      this.readingState.zoomLevel = 2.0;
+    } else {
+      this.readingState.zoomLevel = 1.0;
+    }
+    this.displayZoomLevel = this.readingState.zoomLevel;
+    this.renderCurrentPage();
+  }
+
+  private zoomIn(): void {
+    const newZoom = Math.min(this.readingState.zoomLevel + 0.25, 4.0);
+    if (newZoom !== this.readingState.zoomLevel) {
+      this.readingState.zoomLevel = newZoom;
+      this.displayZoomLevel = newZoom;
+      this.renderCurrentPage();
+    }
+  }
+
+  private zoomOut(): void {
+    const newZoom = Math.max(this.readingState.zoomLevel - 0.25, 0.5);
+    if (newZoom !== this.readingState.zoomLevel) {
+      this.readingState.zoomLevel = newZoom;
+      this.displayZoomLevel = newZoom;
+      this.renderCurrentPage();
+    }
   }
 }
