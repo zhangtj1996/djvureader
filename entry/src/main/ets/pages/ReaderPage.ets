@@ -324,53 +324,79 @@ struct ReaderPage {
       }
 
       if (this.showControlBar && !this.isLoading && !this.errorMessage) {
-        Row() {
-          Text('◀')
-            .fontSize(24)
-            .fontColor('#FFFFFF')
-            .padding(12)
-            .onClick(() => {
-              this.prevPage();
+        Column() {
+          Slider({
+            value: this.readingState.currentPage,
+            min: 1,
+            max: this.readingState.totalPages,
+            step: 1,
+            style: SliderStyle.OutSet
+          })
+            .width('100%')
+            .height(20)
+            .blockColor('#FFFFFF')
+            .trackColor('#666666')
+            .selectedColor('#2196F3')
+            .showTips(true)
+            .onChange((value: number) => {
+              const targetPage = Math.round(value);
+              if (targetPage !== this.readingState.currentPage) {
+                if (this.isPdfMode && this.pdfController) {
+                  this.pdfController.goToPage(targetPage - 1);
+                } else {
+                  this.goToPage(targetPage);
+                }
+              }
             })
 
-          Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
-            .fontSize(16)
-            .fontColor('#FFFFFF')
-            .layoutWeight(1)
-            .textAlign(TextAlign.Center)
-            .onClick(() => {
-              this.showPageJumpDialog();
-            })
-
-          Text('▶')
-            .fontSize(24)
-            .fontColor('#FFFFFF')
-            .padding(12)
-            .onClick(() => {
-              this.nextPage();
-            })
-
-          if (!this.isPdfMode) {
-            Text('−')
+          Row() {
+            Text('◀')
               .fontSize(24)
               .fontColor('#FFFFFF')
               .padding(12)
               .onClick(() => {
-                this.zoomOut();
+                this.prevPage();
               })
 
-            Text('+')
+            Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
+              .fontSize(16)
+              .fontColor('#FFFFFF')
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .onClick(() => {
+                this.showPageJumpDialog();
+              })
+
+            Text('▶')
               .fontSize(24)
               .fontColor('#FFFFFF')
               .padding(12)
               .onClick(() => {
-                this.zoomIn();
+                this.nextPage();
               })
+
+            if (!this.isPdfMode) {
+              Text('−')
+                .fontSize(24)
+                .fontColor('#FFFFFF')
+                .padding(12)
+                .onClick(() => {
+                  this.zoomOut();
+                })
+
+              Text('+')
+                .fontSize(24)
+                .fontColor('#FFFFFF')
+                .padding(12)
+                .onClick(() => {
+                  this.zoomIn();
+                })
+            }
           }
+          .width('100%')
         }
         .width('100%')
-        .height(56)
-        .padding({ left: 16, right: 16 })
+        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
         .backgroundColor('#80000000')
       }
     }
