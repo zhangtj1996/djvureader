@@ -200,6 +200,7 @@ struct FileListPage {
     try {
       const docs = await this.fileService.getDocumentList();
       this.documents = docs;
+      this.updateProgressFromStorage();
     } catch (error) {
       console.error('[FileListPage] 加载文档列表失败:', error);
     } finally {
