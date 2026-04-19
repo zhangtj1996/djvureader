@@ -30,11 +30,11 @@ export struct DocumentCard {
               .margin({ right: 8 })
             
             if (this.document.lastReadPage > 0) {
-              Text(`已读 ${this.document.lastReadPage} / ${this.document.pageCount} 页`)
+              Text(`${this.document.lastReadPage} / ${this.document.pageCount}`)
                 .fontSize(12)
                 .fontColor($r('app.color.accent_green'))
             } else {
-              Text(`${this.document.pageCount} 页`)
+              Text(`${this.document.pageCount}`)
                 .fontSize(12)
                 .fontColor($r('app.color.text_secondary'))
             }
@@ -73,6 +73,6 @@ export struct DocumentCard {
     } else if (this.document.format === DocumentFormat.PDF) {
       return 'PDF';
     }
-    return '文档';
+    return 'Document';
   }
 }

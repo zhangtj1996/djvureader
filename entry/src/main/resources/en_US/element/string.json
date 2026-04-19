@@ -1,0 +1,112 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "DjVu Document Reader"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "DjVu Reader Main Entry"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "djvureader"
+    },
+    {
+      "name": "permission_read_media_reason",
+      "value": "Need to read media files to open documents"
+    },
+    {
+      "name": "permission_write_media_reason",
+      "value": "Need to write files to save documents"
+    },
+    {
+      "name": "permission_file_access_reason",
+      "value": "Need to access file system to open documents"
+    },
+    {
+      "name": "app_name",
+      "value": "DjVu Reader"
+    },
+    {
+      "name": "app_description",
+      "value": "Support DjVu and PDF formats"
+    },
+    {
+      "name": "start_using",
+      "value": "Start"
+    },
+    {
+      "name": "copyright_info",
+      "value": "Copyright"
+    },
+    {
+      "name": "select_file",
+      "value": "Select File"
+    },
+    {
+      "name": "search_document",
+      "value": "Search documents"
+    },
+    {
+      "name": "loading",
+      "value": "Loading..."
+    },
+    {
+      "name": "no_document",
+      "value": "No documents"
+    },
+    {
+      "name": "add_document_hint",
+      "value": "Tap Select File to add documents"
+    },
+    {
+      "name": "djvu_format",
+      "value": "DjVu"
+    },
+    {
+      "name": "pdf_format",
+      "value": "PDF"
+    },
+    {
+      "name": "document_format",
+      "value": "Document"
+    },
+    {
+      "name": "pages_count",
+      "value": "%d pages"
+    },
+    {
+      "name": "read_progress",
+      "value": "Read %d / %d pages"
+    },
+    {
+      "name": "go_back",
+      "value": "< Back"
+    },
+    {
+      "name": "loading_document",
+      "value": "Loading document..."
+    },
+    {
+      "name": "load_page_failed",
+      "value": "Failed to load page"
+    },
+    {
+      "name": "page_info",
+      "value": "Page %d of %d"
+    },
+    {
+      "name": "open_document_failed",
+      "value": "Failed to open document"
+    },
+    {
+      "name": "document_path_empty",
+      "value": "Document path is empty"
+    },
+    {
+      "name": "back_button",
+      "value": "Back"
+    }
+  ]
+}

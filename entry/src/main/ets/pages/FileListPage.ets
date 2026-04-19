@@ -78,14 +78,14 @@ struct FileListPage {
   build() {
     Column() {
       Row() {
-        Text('DjVu 阅读器')
+        Text($r('app.string.app_name'))
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
 
         Blank()
 
-        Button('选择文件')
+        Button($r('app.string.select_file'))
           .fontSize(14)
           .backgroundColor($r('app.color.accent_green'))
           .onClick(() => {
@@ -102,7 +102,7 @@ struct FileListPage {
           .fontSize(18)
           .margin({ right: 8 })
 
-        TextInput({ placeholder: '搜索文档', text: this.searchText })
+        TextInput({ placeholder: $r('app.string.search_document'), text: this.searchText })
           .layoutWeight(1)
           .backgroundColor(Color.Transparent)
           .onChange((value: string) => {
@@ -131,7 +131,7 @@ struct FileListPage {
             .height(48)
             .color($r('app.color.loading_color'))
 
-          Text('加载中...')
+          Text($r('app.string.loading'))
             .fontSize(14)
             .fontColor($r('app.color.text_hint'))
             .margin({ top: 16 })
@@ -144,12 +144,12 @@ struct FileListPage {
           Text('📄')
             .fontSize(60)
 
-          Text('暂无文档')
+          Text($r('app.string.no_document'))
             .fontSize(16)
             .fontColor($r('app.color.text_hint'))
             .margin({ top: 16 })
 
-          Text('点击右上角"选择文件"添加文档')
+          Text($r('app.string.add_document_hint'))
             .fontSize(14)
             .fontColor($r('app.color.text_tertiary'))
             .margin({ top: 8 })

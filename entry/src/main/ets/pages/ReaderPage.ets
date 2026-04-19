@@ -223,7 +223,7 @@ struct ReaderPage {
             .height(48)
             .color('#2196F3')
 
-          Text('正在加载文档...')
+          Text($r('app.string.loading_document'))
             .fontSize(16)
             .fontColor('#666666')
             .margin({ top: 16 })
@@ -242,7 +242,7 @@ struct ReaderPage {
             .margin({ top: 16 })
             .textAlign(TextAlign.Center)
 
-          Button('返回')
+          Button($r('app.string.back_button'))
             .margin({ top: 24 })
             .onClick(() => {
               router.back();
@@ -313,7 +313,7 @@ struct ReaderPage {
                 )
               )
           } else {
-            Text('加载页面失败')
+            Text($r('app.string.load_page_failed'))
               .fontSize(16)
               .fontColor('#999999')
           }

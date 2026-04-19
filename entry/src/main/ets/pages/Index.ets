@@ -5,18 +5,18 @@ import router from '@ohos.router';
 struct Index {
   build() {
     Column() {
-      Text('DjVu 阅读器')
+      Text($r('app.string.app_name'))
         .fontSize(28)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.loading_color'))
         .margin({ bottom: 16 })
       
-      Text('支持 DjVu 和 PDF 格式')
+      Text($r('app.string.app_description'))
         .fontSize(16)
         .fontColor($r('app.color.text_secondary'))
         .margin({ bottom: 32 })
       
-      Button('开始使用')
+      Button($r('app.string.start_using'))
         .fontSize(18)
         .width(200)
         .height(50)
@@ -29,7 +29,7 @@ struct Index {
           });
         })
       
-      Text('版权信息')
+      Text($r('app.string.copyright_info'))
         .fontSize(14)
         .fontColor($r('app.color.text_hint'))
         .margin({ top: 32 })

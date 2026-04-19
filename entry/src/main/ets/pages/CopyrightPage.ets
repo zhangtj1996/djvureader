@@ -6,7 +6,7 @@ struct CopyrightPage {
   build() {
     Column() {
       Row() {
-        Text('< 返回')
+        Text($r('app.string.go_back'))
           .fontSize(16)
           .fontColor($r('app.color.loading_color'))
           .onClick(() => {
@@ -16,7 +16,7 @@ struct CopyrightPage {
       .width('100%')
       .padding(16)
       
-      Text('版权信息')
+      Text($r('app.string.copyright_info'))
         .fontSize(24)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))

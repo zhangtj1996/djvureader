@@ -23,6 +23,90 @@
     {
       "name": "permission_file_access_reason",
       "value": "需要访问文件系统以打开文档"
+    },
+    {
+      "name": "app_name",
+      "value": "DjVu 阅读器"
+    },
+    {
+      "name": "app_description",
+      "value": "支持 DjVu 和 PDF 格式"
+    },
+    {
+      "name": "start_using",
+      "value": "开始使用"
+    },
+    {
+      "name": "copyright_info",
+      "value": "版权信息"
+    },
+    {
+      "name": "select_file",
+      "value": "选择文件"
+    },
+    {
+      "name": "search_document",
+      "value": "搜索文档"
+    },
+    {
+      "name": "loading",
+      "value": "加载中..."
+    },
+    {
+      "name": "no_document",
+      "value": "暂无文档"
+    },
+    {
+      "name": "add_document_hint",
+      "value": "点击右上角选择文件添加文档"
+    },
+    {
+      "name": "djvu_format",
+      "value": "DjVu"
+    },
+    {
+      "name": "pdf_format",
+      "value": "PDF"
+    },
+    {
+      "name": "document_format",
+      "value": "文档"
+    },
+    {
+      "name": "pages_count",
+      "value": "%d 页"
+    },
+    {
+      "name": "read_progress",
+      "value": "已读 %d / %d 页"
+    },
+    {
+      "name": "go_back",
+      "value": "< 返回"
+    },
+    {
+      "name": "loading_document",
+      "value": "正在加载文档..."
+    },
+    {
+      "name": "load_page_failed",
+      "value": "加载页面失败"
+    },
+    {
+      "name": "page_info",
+      "value": "当前第 %d 页，共 %d 页"
+    },
+    {
+      "name": "open_document_failed",
+      "value": "打开文档失败"
+    },
+    {
+      "name": "document_path_empty",
+      "value": "文档路径为空"
+    },
+    {
+      "name": "back_button",
+      "value": "返回"
     }
   ]
 }
