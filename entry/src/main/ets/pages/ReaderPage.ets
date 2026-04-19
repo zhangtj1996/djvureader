@@ -293,7 +293,7 @@ struct ReaderPage {
                       this.isPinching = false;
                       const finalZoom = this.readingState.zoomLevel * event.scale;
                       this.readingState.zoomLevel = Math.min(Math.max(finalZoom, 0.5), 4.0);
-                      this.displayZoomLevel = this.readingState.zoomLevel;
+                      this.displayZoomLevel = 1.0;
                       this.renderCurrentPage();
                     })
                 )
@@ -454,7 +454,7 @@ struct ReaderPage {
     } else {
       this.readingState.zoomLevel = 1.0;
     }
-    this.displayZoomLevel = this.readingState.zoomLevel;
+    this.displayZoomLevel = 1.0;
     this.renderCurrentPage();
   }
 
@@ -462,7 +462,7 @@ struct ReaderPage {
     const newZoom = Math.min(this.readingState.zoomLevel + 0.25, 4.0);
     if (newZoom !== this.readingState.zoomLevel) {
       this.readingState.zoomLevel = newZoom;
-      this.displayZoomLevel = newZoom;
+      this.displayZoomLevel = 1.0;
       this.renderCurrentPage();
     }
   }
@@ -471,7 +471,7 @@ struct ReaderPage {
     const newZoom = Math.max(this.readingState.zoomLevel - 0.25, 0.5);
     if (newZoom !== this.readingState.zoomLevel) {
       this.readingState.zoomLevel = newZoom;
-      this.displayZoomLevel = newZoom;
+      this.displayZoomLevel = 1.0;
       this.renderCurrentPage();
     }
   }
