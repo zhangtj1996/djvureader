@@ -23,8 +23,6 @@ struct ReaderPage {
   @State showControlBar: boolean = true;
   @State isPdfMode: boolean = false;
   @StorageLink('refreshCounter') refreshCounter: number = 0;
-  @State displayZoomLevel: number = 1.0;
-  @State isPinching: boolean = false;
 
   private documentService: DocumentService = new DocumentService();
   private pdfController: pdfViewManager.PdfController | null = null;
@@ -267,8 +265,8 @@ struct ReaderPage {
               .height('100%')
               .objectFit(ImageFit.Contain)
               .scale({
-                x: this.displayZoomLevel,
-                y: this.displayZoomLevel
+                x: this.readingState.zoomLevel,
+                y: this.readingState.zoomLevel
               })
               .rotate({ angle: this.readingState.rotation })
               .gesture(
@@ -282,19 +280,9 @@ struct ReaderPage {
                       this.toggleZoomLevel();
                     }),
                   PinchGesture()
-                    .onActionStart(() => {
-                      this.isPinching = true;
-                    })
                     .onActionUpdate((event: GestureEvent) => {
                       const newZoom = this.readingState.zoomLevel * event.scale;
-                      this.displayZoomLevel = Math.min(Math.max(newZoom, 0.5), 4.0);
-                    })
-                    .onActionEnd((event: GestureEvent) => {
-                      this.isPinching = false;
-                      const finalZoom = this.readingState.zoomLevel * event.scale;
-                      this.readingState.zoomLevel = Math.min(Math.max(finalZoom, 0.5), 4.0);
-                      this.displayZoomLevel = 1.0;
-                      this.renderCurrentPage();
+                      this.readingState.zoomLevel = Math.min(Math.max(newZoom, 0.5), 4.0);
                     })
                 )
               )
@@ -311,16 +299,6 @@ struct ReaderPage {
 
       if (this.showControlBar && !this.isLoading && !this.errorMessage) {
         Row() {
-          if (!this.isPdfMode) {
-            Text('−')
-              .fontSize(24)
-              .fontColor('#FFFFFF')
-              .padding(12)
-              .onClick(() => {
-                this.zoomOut();
-              })
-          }
-
           Text('◀')
             .fontSize(24)
             .fontColor('#FFFFFF')
@@ -347,6 +325,14 @@ struct ReaderPage {
             })
 
           if (!this.isPdfMode) {
+            Text('−')
+              .fontSize(24)
+              .fontColor('#FFFFFF')
+              .padding(12)
+              .onClick(() => {
+                this.zoomOut();
+              })
+
             Text('+')
               .fontSize(24)
               .fontColor('#FFFFFF')
@@ -404,8 +390,8 @@ struct ReaderPage {
     try {
       const pageInfo = await decoder.getPageInfo(this.readingState.currentPage);
 
-      const width = Math.round(pageInfo.width * this.readingState.zoomLevel);
-      const height = Math.round(pageInfo.height * this.readingState.zoomLevel);
+      const width = Math.round(pageInfo.width);
+      const height = Math.round(pageInfo.height);
 
       const renderResult = await decoder.renderPage(
         this.readingState.currentPage,
@@ -454,25 +440,13 @@ struct ReaderPage {
     } else {
       this.readingState.zoomLevel = 1.0;
     }
-    this.displayZoomLevel = 1.0;
-    this.renderCurrentPage();
   }
 
   private zoomIn(): void {
-    const newZoom = Math.min(this.readingState.zoomLevel + 0.25, 4.0);
-    if (newZoom !== this.readingState.zoomLevel) {
-      this.readingState.zoomLevel = newZoom;
-      this.displayZoomLevel = 1.0;
-      this.renderCurrentPage();
-    }
+    this.readingState.zoomLevel = Math.min(this.readingState.zoomLevel + 0.25, 4.0);
   }
 
   private zoomOut(): void {
-    const newZoom = Math.max(this.readingState.zoomLevel - 0.25, 0.5);
-    if (newZoom !== this.readingState.zoomLevel) {
-      this.readingState.zoomLevel = newZoom;
-      this.displayZoomLevel = 1.0;
-      this.renderCurrentPage();
-    }
+    this.readingState.zoomLevel = Math.max(this.readingState.zoomLevel - 0.25, 0.5);
   }
 }
