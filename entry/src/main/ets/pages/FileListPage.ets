@@ -32,6 +32,10 @@ struct FileListPage {
         if (progress !== undefined && progress !== this.documents[i].lastReadPage) {
           this.documents[i].lastReadPage = progress;
         }
+        const totalPages = AppStorage.get<number>('lastTotalPages_' + path);
+        if (totalPages !== undefined && totalPages !== this.documents[i].pageCount) {
+          this.documents[i].pageCount = totalPages;
+        }
       }
     }
   }

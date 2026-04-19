@@ -71,10 +71,12 @@ struct ReaderPage {
 
   private saveProgressToStorage(): void {
     const currentPage = this.readingState.currentPage;
+    const totalPages = this.readingState.totalPages;
     const docPath = this.documentPath;
     if (docPath && currentPage > 0) {
       AppStorage.setOrCreate('lastReadDocPath', docPath);
       AppStorage.setOrCreate('lastReadPage_' + docPath, currentPage);
+      AppStorage.setOrCreate('lastTotalPages_' + docPath, totalPages);
       this.refreshCounter++;
       AppStorage.setOrCreate('refreshCounter', this.refreshCounter);
     }
