@@ -1,6 +1,7 @@
 /**
  * 文档信息模型
  */
+@Observed
 export class DocumentInfo {
   id: string = '';
   name: string = '';

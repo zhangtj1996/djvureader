@@ -4,39 +4,49 @@ import { DocumentCard } from '../components/DocumentCard';
 import common from '@ohos.app.ability.common';
 import router from '@ohos.router';
 
-/**
- * 文件列表页面
- */
 @Entry
 @Component
 struct FileListPage {
   @State documents: DocumentInfo[] = [];
   @State isLoading: boolean = true;
   @State searchText: string = '';
-  
+  @StorageLink('refreshCounter') @Watch('onRefreshCounter') refreshCounter: number = 0;
+
   private fileService: FileService | null = null;
-  
+
   aboutToAppear() {
     this.initAndLoad();
     this.checkAutoOpenFile();
   }
-  
-  onShown() {
-    this.initAndLoad();
-    this.checkAutoOpenFile();
+
+  onRefreshCounter() {
+    console.info('[FileListPage] refreshCounter changed:', this.refreshCounter);
+    this.updateProgressFromStorage();
   }
-  
+
+  private updateProgressFromStorage(): void {
+    if (this.documents.length > 0) {
+      for (let i = 0; i < this.documents.length; i++) {
+        const path = this.documents[i].path;
+        const progress = AppStorage.get<number>('lastReadPage_' + path);
+        if (progress !== undefined && progress !== this.documents[i].lastReadPage) {
+          this.documents[i].lastReadPage = progress;
+        }
+      }
+    }
+  }
+
   onPageShow() {
-    this.initAndLoad();
     this.checkAutoOpenFile();
+    this.updateProgressFromStorage();
   }
-  
+
   private checkAutoOpenFile(): void {
     const openFilePath = AppStorage.get<string>('openFilePath');
     if (openFilePath && openFilePath.length > 0) {
       console.info('[FileListPage] Auto opening file:', openFilePath);
       AppStorage.set('openFilePath', '');
-      
+
       setTimeout(() => {
         const doc = new DocumentInfo();
         doc.id = `doc_${Date.now()}`;
@@ -46,7 +56,7 @@ struct FileListPage {
       }, 100);
     }
   }
-  
+
   private async initAndLoad(): Promise<void> {
     if (this.fileService === null) {
       try {
@@ -60,19 +70,17 @@ struct FileListPage {
     }
     await this.loadDocuments();
   }
-  
+
   build() {
     Column() {
-      // 标题栏
       Row() {
         Text('DjVu 阅读器')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor('#FFFFFF')
-        
+
         Blank()
-        
-        // 选择文件按钮
+
         Button('选择文件')
           .fontSize(14)
           .backgroundColor('#4CAF50')
@@ -84,23 +92,19 @@ struct FileListPage {
       .height(56)
       .padding({ left: 16, right: 16 })
       .backgroundColor('#2196F3')
-      
-      // 搜索栏
+
       Row() {
         Text('🔍')
           .fontSize(18)
           .margin({ right: 8 })
-        
+
         TextInput({ placeholder: '搜索文档', text: this.searchText })
           .layoutWeight(1)
           .backgroundColor(Color.Transparent)
           .onChange((value: string) => {
             this.searchText = value;
           })
-          .onSubmit((enterKey: EnterKeyType) => {
-            console.info('[FileListPage] Search submitted:', this.searchText);
-          })
-        
+
         if (this.searchText) {
           Text('×')
             .fontSize(18)
@@ -115,16 +119,14 @@ struct FileListPage {
       .padding({ left: 16, right: 16 })
       .backgroundColor('#F5F5F5')
       .margin({ top: 8, bottom: 8 })
-      
-      // 文档列表
+
       if (this.isLoading) {
-        // 加载中
         Column() {
           LoadingProgress()
             .width(48)
             .height(48)
             .color('#2196F3')
-          
+
           Text('加载中...')
             .fontSize(14)
             .fontColor('#999999')
@@ -134,16 +136,15 @@ struct FileListPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else if (!this.documents || this.documents.length === 0) {
-        // 空状态
         Column() {
           Text('📄')
             .fontSize(60)
-          
+
           Text('暂无文档')
             .fontSize(16)
             .fontColor('#999999')
             .margin({ top: 16 })
-          
+
           Text('点击右上角"选择文件"添加文档')
             .fontSize(14)
             .fontColor('#CCCCCC')
@@ -153,7 +154,6 @@ struct FileListPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else {
-        // 文档列表
         List() {
           ForEach(this.getDisplayedDocuments(), (doc: DocumentInfo) => {
             ListItem() {
@@ -179,10 +179,7 @@ struct FileListPage {
     .height('100%')
     .backgroundColor('#F5F5F5')
   }
-  
-  /**
-   * 加载文档列表
-   */
+
   private async loadDocuments(): Promise<void> {
     if (!this.fileService) {
       try {
@@ -193,9 +190,9 @@ struct FileListPage {
         return;
       }
     }
-    
+
     this.isLoading = true;
-    
+
     try {
       const docs = await this.fileService.getDocumentList();
       this.documents = docs;
@@ -205,36 +202,30 @@ struct FileListPage {
       this.isLoading = false;
     }
   }
-  
-  /**
-   * 选择文件
-   */
+
   private async selectFile(): Promise<void> {
     if (!this.fileService) {
       return;
     }
-    
+
     try {
       const filePath = await this.fileService.selectFile();
-      
+
       if (filePath) {
         await this.loadDocuments();
-        
+
         const doc = new DocumentInfo();
         doc.id = `doc_${Date.now()}`;
         doc.name = filePath.substring(filePath.lastIndexOf('/') + 1);
         doc.path = filePath;
-        
+
         this.openDocument(doc);
       }
     } catch (error) {
       console.error('[FileListPage] 选择文件失败:', error);
     }
   }
-  
-  /**
-   * 打开文档
-   */
+
   private openDocument(doc: DocumentInfo): void {
     router.pushUrl({
       url: 'pages/ReaderPage',
@@ -244,15 +235,12 @@ struct FileListPage {
       }
     });
   }
-  
-  /**
-   * 删除文档
-   */
+
   private async deleteDocument(doc: DocumentInfo): Promise<void> {
     if (!this.fileService) {
       return;
     }
-    
+
     try {
       await this.fileService.deleteDocument(doc.path);
       await this.loadDocuments();
@@ -260,10 +248,7 @@ struct FileListPage {
       console.error('[FileListPage] 删除文档失败:', error);
     }
   }
-  
-  /**
-   * 获取文档列表（支持搜索过滤）
-   */
+
   private getDisplayedDocuments(): DocumentInfo[] {
     if (!this.documents) {
       return [];
@@ -271,9 +256,9 @@ struct FileListPage {
     if (!this.searchText) {
       return this.documents;
     }
-    
+
     const lowerSearch = this.searchText.toLowerCase();
-    return this.documents.filter(doc => 
+    return this.documents.filter(doc =>
       doc.name.toLowerCase().includes(lowerSearch)
     );
   }

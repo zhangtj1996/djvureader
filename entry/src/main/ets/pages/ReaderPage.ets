@@ -1,9 +1,8 @@
-import { ReadingState, PageInfo } from '../models/DocumentInfo';
+import { ReadingState } from '../models/DocumentInfo';
 import { DocumentService } from '../services/DocumentService';
 import { DjVuDecoder } from '../services/DjVuDecoder';
 import { PDFDecoder } from '../services/PDFDecoder';
 import { FileService } from '../services/FileService';
-import { ReaderControlBar } from '../components/ReaderControlBar';
 import router from '@ohos.router';
 import image from '@ohos.multimedia.image';
 import imagePixelMap from '@ohos.multimedia.image';
@@ -12,9 +11,6 @@ import pdfService from '@hms.officeservice.pdfservice';
 import common from '@ohos.app.ability.common';
 import promptAction from '@ohos.promptAction';
 
-/**
- * 阅读页面 - 支持 DjVu 和 PDF
- */
 @Entry
 @Component
 struct ReaderPage {
@@ -26,10 +22,12 @@ struct ReaderPage {
   @State errorMessage: string = '';
   @State showControlBar: boolean = true;
   @State isPdfMode: boolean = false;
+  @StorageLink('refreshCounter') refreshCounter: number = 0;
 
   private documentService: DocumentService = new DocumentService();
   private pdfController: pdfViewManager.PdfController | null = null;
   private fileService: FileService | null = null;
+  private progressSaved: boolean = false;
 
   aboutToAppear() {
     const params = router.getParams() as Record<string, string>;
@@ -51,12 +49,16 @@ struct ReaderPage {
     }
   }
 
+  onBackPress(): boolean {
+    this.saveProgressToStorage();
+    return false;
+  }
+
   aboutToDisappear() {
-    const currentPage = this.readingState.currentPage;
-    const docPath = this.documentPath;
-    
-    if (this.fileService && docPath && currentPage > 0) {
-      this.fileService.saveReadingProgress(docPath, currentPage);
+    this.saveProgressToStorage();
+    if (!this.progressSaved) {
+      this.fileService?.saveReadingProgress(this.documentPath, this.readingState.currentPage);
+      this.progressSaved = true;
     }
 
     if (this.isPdfMode && this.pdfController) {
@@ -64,6 +66,24 @@ struct ReaderPage {
       this.pdfController = null;
     } else if (this.documentService) {
       this.documentService.closeDocument();
+    }
+  }
+
+  private saveProgressToStorage(): void {
+    const currentPage = this.readingState.currentPage;
+    const docPath = this.documentPath;
+    if (docPath && currentPage > 0) {
+      AppStorage.setOrCreate('lastReadDocPath', docPath);
+      AppStorage.setOrCreate('lastReadPage_' + docPath, currentPage);
+      this.refreshCounter++;
+      AppStorage.setOrCreate('refreshCounter', this.refreshCounter);
+    }
+  }
+
+  private onPageChanged(page: number): void {
+    if (this.readingState.currentPage !== page) {
+      this.readingState.currentPage = page;
+      this.saveProgressToStorage();
     }
   }
 
@@ -107,7 +127,7 @@ struct ReaderPage {
       }
 
       this.pdfController.registerPageChangedListener((pageIndex: number) => {
-        this.readingState.currentPage = pageIndex + 1;
+        this.onPageChanged(pageIndex + 1);
       });
 
       console.info('[ReaderPage] PDF 加载成功，总页数:', pageCount);
@@ -171,6 +191,7 @@ struct ReaderPage {
             .fontSize(24)
             .fontColor('#FFFFFF')
             .onClick(() => {
+              this.saveProgressToStorage();
               router.back();
             })
             .padding(12)
@@ -315,7 +336,6 @@ struct ReaderPage {
     if (this.readingState.currentPage > 1) {
       if (this.isPdfMode && this.pdfController) {
         this.pdfController.goToPage(this.readingState.currentPage - 2);
-        this.readingState.currentPage--;
       } else {
         this.goToPage(this.readingState.currentPage - 1);
       }
@@ -326,7 +346,6 @@ struct ReaderPage {
     if (this.readingState.currentPage < this.readingState.totalPages) {
       if (this.isPdfMode && this.pdfController) {
         this.pdfController.goToPage(this.readingState.currentPage);
-        this.readingState.currentPage++;
       } else {
         this.goToPage(this.readingState.currentPage + 1);
       }
@@ -386,14 +405,10 @@ struct ReaderPage {
     if (page < 1 || page > this.readingState.totalPages) {
       return;
     }
-    this.readingState.currentPage = page;
+    this.onPageChanged(page);
     await this.renderCurrentPage();
   }
 
-  private rotatePage(): void {
-    this.readingState.rotation = (this.readingState.rotation + 90) % 360;
-  }
-  
   private toggleControlBar(): void {
     this.showControlBar = !this.showControlBar;
   }

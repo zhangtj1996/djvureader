@@ -60,6 +60,16 @@ export class FileService {
               }
             }
             
+            // 读取 DjVu 总页数
+            if (format === DocumentFormat.DJVU) {
+              try {
+                info.pageCount = this.parseDjVuPageCount(filePath);
+              } catch (e) {
+                console.warn('[FileService] 读取 DjVu 页数失败:', e);
+                info.pageCount = 1;
+              }
+            }
+            
             // 读取上次阅读进度
             const key = PREFS_KEY_PREFIX + filePath;
             info.lastReadPage = await prefs.get(key, 0) as number;
@@ -239,6 +249,66 @@ export class FileService {
     }
     
     return DocumentFormat.UNKNOWN;
+  }
+  
+  /**
+   * 解析 DjVu 文件页数
+   */
+  private parseDjVuPageCount(filePath: string): number {
+    try {
+      const file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+      const stat = fs.statSync(filePath);
+      const fileSize = stat.size;
+
+      if (fileSize < 20) {
+        fs.closeSync(file);
+        return 1;
+      }
+
+      const headerBuffer = new ArrayBuffer(64);
+      const readCount = fs.readSync(file.fd, headerBuffer, { offset: 0, length: 64 });
+      fs.closeSync(file);
+
+      if (readCount < 12) {
+        return 1;
+      }
+
+      const bytes = new Uint8Array(headerBuffer);
+
+      // IFF format: AT&T
+      if (bytes[0] === 0x41 && bytes[1] === 0x54 && bytes[2] === 0x26 && bytes[3] === 0x54) {
+        let formCount = 0;
+        for (let i = 4; i < readCount - 12; i++) {
+          if (bytes[i] === 0x46 && bytes[i + 1] === 0x4F && bytes[i + 2] === 0x52 && bytes[i + 3] === 0x4D) {
+            if (i + 8 <= readCount) {
+              const formType = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+              if (formType === 'DJVU') {
+                formCount++;
+              }
+            }
+          }
+        }
+        return formCount > 0 ? formCount : 1;
+      }
+
+      // Standard IFF format
+      let formCount = 0;
+      for (let i = 0; i < readCount - 12; i++) {
+        if (bytes[i] === 0x46 && bytes[i + 1] === 0x4F && bytes[i + 2] === 0x52 && bytes[i + 3] === 0x4D) {
+          if (i + 8 <= readCount) {
+            const formType = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+            if (formType === 'DJVU' || formType === 'DJVI') {
+              formCount++;
+            }
+          }
+        }
+      }
+
+      return formCount > 0 ? formCount : 1;
+    } catch (e) {
+      console.warn('[FileService] Failed to parse DjVu page count:', e);
+      return 1;
+    }
   }
   
   /**

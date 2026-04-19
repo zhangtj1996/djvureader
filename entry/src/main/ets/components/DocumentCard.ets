@@ -1,11 +1,8 @@
 import { DocumentInfo, DocumentFormat } from '../models/DocumentInfo';
 
-/**
- * 文档卡片组件
- */
 @Component
 export struct DocumentCard {
-  @Prop document: DocumentInfo = new DocumentInfo();
+  @ObjectLink document: DocumentInfo;
   onCardClick: (doc: DocumentInfo) => void = () => {};
   onCardDelete: (doc: DocumentInfo) => void = () => {};
   
