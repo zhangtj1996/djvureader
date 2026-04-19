@@ -27,6 +27,7 @@ struct ReaderPage {
   @State offsetY: number = 0;
   private lastOffsetX: number = 0;
   private lastOffsetY: number = 0;
+  private lastZoomLevel: number = 1.0;
 
   private documentService: DocumentService = new DocumentService();
   private pdfController: pdfViewManager.PdfController | null = null;
@@ -297,9 +298,10 @@ struct ReaderPage {
                     .onActionStart(() => {
                       this.lastOffsetX = this.offsetX;
                       this.lastOffsetY = this.offsetY;
+                      this.lastZoomLevel = this.readingState.zoomLevel;
                     })
                     .onActionUpdate((event: GestureEvent) => {
-                      const newZoom = this.readingState.zoomLevel * event.scale;
+                      const newZoom = this.lastZoomLevel * event.scale;
                       this.readingState.zoomLevel = Math.min(Math.max(newZoom, 0.5), 4.0);
                       this.offsetX = this.lastOffsetX * event.scale;
                       this.offsetY = this.lastOffsetY * event.scale;
