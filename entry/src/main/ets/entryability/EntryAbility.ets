@@ -1,4 +1,4 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import fs from '@ohos.file.fs';
@@ -6,15 +6,41 @@ import fs from '@ohos.file.fs';
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
+  private windowObj: window.Window | null = null;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      AppStorage.setOrCreate<ConfigurationConstant.ColorMode>('currentColorMode', this.context.config.colorMode);
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
     }
     hilog.info(DOMAIN, 'testTag', 'Ability onCreate, want: %{public}s', JSON.stringify(want));
     
     this.handleIncomingWant(want);
+  }
+
+  onConfigurationUpdate(newConfig: Configuration): void {
+    const currentColorMode: ConfigurationConstant.ColorMode | undefined = AppStorage.get('currentColorMode');
+    const newColorMode = newConfig.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+    if (currentColorMode !== undefined && currentColorMode !== newColorMode) {
+      hilog.info(DOMAIN, 'testTag', 'ColorMode changed from %{public}s to %{public}s', 
+        JSON.stringify(currentColorMode), JSON.stringify(newColorMode));
+      AppStorage.setOrCreate<ConfigurationConstant.ColorMode>('currentColorMode', newColorMode);
+      this.updateStatusBarColor(newColorMode);
+    }
+  }
+
+  private updateStatusBarColor(colorMode: ConfigurationConstant.ColorMode): void {
+    if (!this.windowObj) {
+      return;
+    }
+    const statusBarContentColor = colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT ? '#000000' : '#FFFFFF';
+    this.windowObj.setWindowSystemBarProperties({
+      statusBarContentColor: statusBarContentColor
+    }).catch((err: Error) => {
+      hilog.error(DOMAIN, 'testTag', 'Failed to set status bar color. Cause: %{public}s', JSON.stringify(err));
+    });
   }
 
   onDestroy(): void {
@@ -108,6 +134,16 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
+
+    windowStage.getMainWindow((err: Error, win: window.Window) => {
+      if (err) {
+        hilog.error(DOMAIN, 'testTag', 'Failed to get main window. Cause: %{public}s', JSON.stringify(err));
+        return;
+      }
+      this.windowObj = win;
+      const colorMode = this.context.config.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+      this.updateStatusBarColor(colorMode);
+    });
 
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {

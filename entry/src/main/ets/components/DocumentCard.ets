@@ -18,6 +18,7 @@ export struct DocumentCard {
           Text(this.document.name)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
@@ -25,17 +26,17 @@ export struct DocumentCard {
           Row() {
             Text(this.getFormatText())
               .fontSize(12)
-              .fontColor('#666666')
+              .fontColor($r('app.color.text_secondary'))
               .margin({ right: 8 })
             
             if (this.document.lastReadPage > 0) {
               Text(`已读 ${this.document.lastReadPage} / ${this.document.pageCount} 页`)
                 .fontSize(12)
-                .fontColor('#4CAF50')
+                .fontColor($r('app.color.accent_green'))
             } else {
               Text(`${this.document.pageCount} 页`)
                 .fontSize(12)
-                .fontColor('#666666')
+                .fontColor($r('app.color.text_secondary'))
             }
           }
           .margin({ top: 4 })
@@ -54,7 +55,7 @@ export struct DocumentCard {
       .padding(16)
     }
     .width('100%')
-    .backgroundColor('#FFFFFF')
+    .backgroundColor($r('app.color.card_background'))
     .borderRadius(8)
     .shadow({ radius: 2, color: '#1A000000', offsetX: 0, offsetY: 1 })
     .onClick(() => {
@@ -62,17 +63,10 @@ export struct DocumentCard {
     })
   }
   
-  /**
-   * 获取格式图标
-   */
   private getFormatIcon(): Resource {
-    // 使用现有资源作为占位符
     return $r('app.media.foreground');
   }
   
-  /**
-   * 获取格式文本
-   */
   private getFormatText(): string {
     if (this.document.format === DocumentFormat.DJVU) {
       return 'DjVu';

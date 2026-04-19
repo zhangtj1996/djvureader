@@ -8,7 +8,7 @@ struct CopyrightPage {
       Row() {
         Text('< 返回')
           .fontSize(16)
-          .fontColor('#2196F3')
+          .fontColor($r('app.color.loading_color'))
           .onClick(() => {
             router.back();
           })
@@ -19,6 +19,7 @@ struct CopyrightPage {
       Text('版权信息')
         .fontSize(24)
         .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
         .margin({ top: 16, bottom: 16 })
       
       Scroll() {
@@ -55,7 +56,7 @@ The computer code originally released by LizardTech under this license and unmod
 The LIZARDTECH ORIGINAL CODE is provided "AS IS" WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY OF NON-INFRINGEMENT, OR ANY IMPLIED WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
 ------------------------------------------------------------------`)
           .fontSize(14)
-          .fontColor('#333333')
+          .fontColor($r('app.color.text_secondary'))
           .lineHeight(22)
           .padding(16)
       }
@@ -64,6 +65,6 @@ The LIZARDTECH ORIGINAL CODE is provided "AS IS" WITHOUT WARRANTY OF ANY KIND, E
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#FFFFFF')
+    .backgroundColor($r('app.color.card_background'))
   }
 }

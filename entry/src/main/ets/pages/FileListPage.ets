@@ -81,13 +81,13 @@ struct FileListPage {
         Text('DjVu 阅读器')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#FFFFFF')
+          .fontColor($r('app.color.text_primary'))
 
         Blank()
 
         Button('选择文件')
           .fontSize(14)
-          .backgroundColor('#4CAF50')
+          .backgroundColor($r('app.color.accent_green'))
           .onClick(() => {
             this.selectFile();
           })
@@ -95,7 +95,7 @@ struct FileListPage {
       .width('100%')
       .height(56)
       .padding({ left: 16, right: 16 })
-      .backgroundColor('#2196F3')
+      .backgroundColor($r('app.color.title_bar_background'))
 
       Row() {
         Text('🔍')
@@ -112,7 +112,7 @@ struct FileListPage {
         if (this.searchText) {
           Text('×')
             .fontSize(18)
-            .fontColor('#999999')
+            .fontColor($r('app.color.text_hint'))
             .onClick(() => {
               this.searchText = '';
             })
@@ -121,7 +121,7 @@ struct FileListPage {
       .width('100%')
       .height(48)
       .padding({ left: 16, right: 16 })
-      .backgroundColor('#F5F5F5')
+      .backgroundColor($r('app.color.search_bar_background'))
       .margin({ top: 8, bottom: 8 })
 
       if (this.isLoading) {
@@ -129,11 +129,11 @@ struct FileListPage {
           LoadingProgress()
             .width(48)
             .height(48)
-            .color('#2196F3')
+            .color($r('app.color.loading_color'))
 
           Text('加载中...')
             .fontSize(14)
-            .fontColor('#999999')
+            .fontColor($r('app.color.text_hint'))
             .margin({ top: 16 })
         }
         .width('100%')
@@ -146,12 +146,12 @@ struct FileListPage {
 
           Text('暂无文档')
             .fontSize(16)
-            .fontColor('#999999')
+            .fontColor($r('app.color.text_hint'))
             .margin({ top: 16 })
 
           Text('点击右上角"选择文件"添加文档')
             .fontSize(14)
-            .fontColor('#CCCCCC')
+            .fontColor($r('app.color.text_tertiary'))
             .margin({ top: 8 })
         }
         .width('100%')
@@ -181,7 +181,7 @@ struct FileListPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F5F5F5')
+    .backgroundColor($r('app.color.page_background'))
   }
 
   private async loadDocuments(): Promise<void> {

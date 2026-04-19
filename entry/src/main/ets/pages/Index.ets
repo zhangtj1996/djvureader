@@ -1,8 +1,5 @@
 import router from '@ohos.router';
 
-/**
- * 启动页 - 跳转到文件列表页
- */
 @Entry
 @Component
 struct Index {
@@ -11,19 +8,19 @@ struct Index {
       Text('DjVu 阅读器')
         .fontSize(28)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#2196F3')
+        .fontColor($r('app.color.loading_color'))
         .margin({ bottom: 16 })
       
       Text('支持 DjVu 和 PDF 格式')
         .fontSize(16)
-        .fontColor('#666666')
+        .fontColor($r('app.color.text_secondary'))
         .margin({ bottom: 32 })
       
       Button('开始使用')
         .fontSize(18)
         .width(200)
         .height(50)
-        .backgroundColor('#2196F3')
+        .backgroundColor($r('app.color.title_bar_background'))
         .onClick(() => {
           router.pushUrl({
             url: 'pages/FileListPage'
@@ -34,7 +31,7 @@ struct Index {
       
       Text('版权信息')
         .fontSize(14)
-        .fontColor('#999999')
+        .fontColor($r('app.color.text_hint'))
         .margin({ top: 32 })
         .onClick(() => {
           router.pushUrl({
@@ -47,6 +44,6 @@ struct Index {
     .width('100%')
     .height('100%')
     .justifyContent(FlexAlign.Center)
-    .backgroundColor('#FFFFFF')
+    .backgroundColor($r('app.color.card_background'))
   }
 }
