@@ -25,7 +25,7 @@
       "value": "需要访问文件系统以打开文档"
     },
     {
-      "name": "app_name",
+      "name": "index_app_name",
       "value": "DjVu 阅读器"
     },
     {

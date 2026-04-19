@@ -78,7 +78,7 @@ struct FileListPage {
   build() {
     Column() {
       Row() {
-        Text($r('app.string.app_name'))
+        Text($r('app.string.index_app_name'))
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))

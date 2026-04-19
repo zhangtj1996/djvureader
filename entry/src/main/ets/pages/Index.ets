@@ -5,7 +5,7 @@ import router from '@ohos.router';
 struct Index {
   build() {
     Column() {
-      Text($r('app.string.app_name'))
+      Text($r('app.string.index_app_name'))
         .fontSize(28)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.loading_color'))
