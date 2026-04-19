@@ -23,6 +23,10 @@ struct ReaderPage {
   @State showControlBar: boolean = true;
   @State isPdfMode: boolean = false;
   @StorageLink('refreshCounter') refreshCounter: number = 0;
+  @State offsetX: number = 0;
+  @State offsetY: number = 0;
+  private lastOffsetX: number = 0;
+  private lastOffsetY: number = 0;
 
   private documentService: DocumentService = new DocumentService();
   private pdfController: pdfViewManager.PdfController | null = null;
@@ -264,6 +268,7 @@ struct ReaderPage {
               .width('100%')
               .height('100%')
               .objectFit(ImageFit.Contain)
+              .translate({ x: this.offsetX, y: this.offsetY })
               .scale({
                 x: this.readingState.zoomLevel,
                 y: this.readingState.zoomLevel
@@ -279,10 +284,29 @@ struct ReaderPage {
                     .onAction(() => {
                       this.toggleZoomLevel();
                     }),
+                  PanGesture()
+                    .onActionStart(() => {
+                      this.lastOffsetX = this.offsetX;
+                      this.lastOffsetY = this.offsetY;
+                    })
+                    .onActionUpdate((event: GestureEvent) => {
+                      this.offsetX = this.lastOffsetX + event.offsetX;
+                      this.offsetY = this.lastOffsetY + event.offsetY;
+                    }),
                   PinchGesture()
+                    .onActionStart(() => {
+                      this.lastOffsetX = this.offsetX;
+                      this.lastOffsetY = this.offsetY;
+                    })
                     .onActionUpdate((event: GestureEvent) => {
                       const newZoom = this.readingState.zoomLevel * event.scale;
                       this.readingState.zoomLevel = Math.min(Math.max(newZoom, 0.5), 4.0);
+                      this.offsetX = this.lastOffsetX * event.scale;
+                      this.offsetY = this.lastOffsetY * event.scale;
+                    })
+                    .onActionEnd(() => {
+                      this.lastOffsetX = this.offsetX;
+                      this.lastOffsetY = this.offsetY;
                     })
                 )
               )
@@ -426,6 +450,11 @@ struct ReaderPage {
     if (page < 1 || page > this.readingState.totalPages) {
       return;
     }
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.lastOffsetX = 0;
+    this.lastOffsetY = 0;
+    this.readingState.zoomLevel = 1.0;
     this.onPageChanged(page);
     await this.renderCurrentPage();
   }
@@ -439,6 +468,10 @@ struct ReaderPage {
       this.readingState.zoomLevel = 2.0;
     } else {
       this.readingState.zoomLevel = 1.0;
+      this.offsetX = 0;
+      this.offsetY = 0;
+      this.lastOffsetX = 0;
+      this.lastOffsetY = 0;
     }
   }
 
@@ -447,6 +480,13 @@ struct ReaderPage {
   }
 
   private zoomOut(): void {
-    this.readingState.zoomLevel = Math.max(this.readingState.zoomLevel - 0.25, 0.5);
+    const newZoom = Math.max(this.readingState.zoomLevel - 0.25, 0.5);
+    if (newZoom === 1.0) {
+      this.offsetX = 0;
+      this.offsetY = 0;
+      this.lastOffsetX = 0;
+      this.lastOffsetY = 0;
+    }
+    this.readingState.zoomLevel = newZoom;
   }
 }
