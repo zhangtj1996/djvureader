@@ -183,37 +183,24 @@ export class FileService {
       // 提取文件名
       const segments = uri.split('/');
       let fileName = segments[segments.length - 1];
-      
-      // 如果文件名无效，生成一个唯一名称
-      if (!fileName || !fileName.includes('.')) {
-        fileName = `temp_document_${Date.now()}.pdf`;
-      }
-      
-      const destPath = `${this.context.filesDir}/${fileName}`;
-      
+
+      // 先复制到临时文件，再根据内容确定后缀（与 EntryAbility 保持一致）
+      const tempFileName = `temp_${Date.now()}`;
+      const tempPath = `${this.context.filesDir}/${tempFileName}`;
+
       // 使用 fs.openSync 打开 content:// URI
       const srcFile = fs.openSync(uri, fs.OpenMode.READ_ONLY);
       const srcFd = srcFile.fd;
-      
-      // 获取文件大小
-      let fileSize: number = 0;
-      try {
-        const statInfo = fs.statSync(uri);
-        fileSize = statInfo.size;
-      } catch (e) {
-        console.warn('[FileService] 无法获取文件大小，使用默认大小');
-        fileSize = 1024 * 1024; // 默认 1MB
-      }
-      
-      // 创建目标文件
-      const destFile = fs.openSync(destPath, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE);
+
+      // 创建临时文件
+      const destFile = fs.openSync(tempPath, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE);
       const destFd = destFile.fd;
-      
+
       // 复制文件内容
       const bufferSize = 4096;
       let totalRead: number = 0;
-      
-      while (totalRead < fileSize) {
+
+      while (true) {
         const buffer = new ArrayBuffer(bufferSize);
         const readLen = fs.readSync(srcFd, buffer);
         if (readLen > 0) {
@@ -223,16 +210,81 @@ export class FileService {
           break;
         }
       }
-      
+
       // 关闭文件
       fs.closeSync(srcFile);
       fs.closeSync(destFile);
-      
-      console.info('[FileService] 文件已复制到:', destPath, '大小:', totalRead);
-      return destPath;
+
+      // 检查文件名是否有正确的后缀
+      const lowerName = fileName.toLowerCase();
+      if (!fileName || !fileName.includes('.') || (!lowerName.endsWith('.pdf') && !lowerName.endsWith('.djvu') && !lowerName.endsWith('.djv'))) {
+        // 读取文件头判断格式
+        const format = this.detectFileFormatByContent(tempPath);
+        const extension = format === 'pdf' ? '.pdf' : (format === 'djvu' ? '.djvu' : '.pdf');
+
+        // 使用原始文件名（如果有）或生成新文件名
+        if (!fileName || fileName.includes('.') === false) {
+          fileName = `document_${Date.now()}${extension}`;
+        } else {
+          fileName = fileName + extension;
+        }
+
+        console.info('[FileService] 检测到文件格式:', format, ', 最终文件名:', fileName);
+      }
+
+      // 重命名临时文件为最终文件名
+      const finalPath = `${this.context.filesDir}/${fileName}`;
+      if (tempPath !== finalPath) {
+        try {
+          // 如果目标文件已存在，先删除
+          if (fs.accessSync(finalPath)) {
+            fs.unlinkSync(finalPath);
+          }
+        } catch (e) {
+          // 文件不存在，忽略
+        }
+        fs.renameSync(tempPath, finalPath);
+        console.info('[FileService] 重命名临时文件为:', finalPath);
+      }
+
+      console.info('[FileService] 文件已复制到:', finalPath, '大小:', totalRead);
+      return finalPath;
     } catch (error) {
       console.error('[FileService] 复制文件失败:', error);
       return null;
+    }
+  }
+
+  /**
+   * 通过文件内容检测文件格式
+   */
+  private detectFileFormatByContent(filePath: string): string {
+    try {
+      const file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+      const headerBuffer = new ArrayBuffer(8);
+      const readCount = fs.readSync(file.fd, headerBuffer, { offset: 0, length: 8 });
+      fs.closeSync(file);
+
+      if (readCount < 4) {
+        return 'unknown';
+      }
+
+      const bytes = new Uint8Array(headerBuffer);
+
+      // PDF 文件头: %PDF
+      if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+        return 'pdf';
+      }
+
+      // DjVu 文件头: AT&T (0x41 0x54 0x26 0x54)
+      if (bytes[0] === 0x41 && bytes[1] === 0x54 && bytes[2] === 0x26 && bytes[3] === 0x54) {
+        return 'djvu';
+      }
+
+      return 'unknown';
+    } catch (e) {
+      console.error('[FileService] 检测文件格式失败:', e);
+      return 'unknown';
     }
   }
   

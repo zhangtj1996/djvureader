@@ -3,6 +3,9 @@ import { FileService } from '../services/FileService';
 import { DocumentCard } from '../components/DocumentCard';
 import common from '@ohos.app.ability.common';
 import router from '@ohos.router';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const DOMAIN = 0x0000;
 
 @Entry
 @Component
@@ -11,17 +14,48 @@ struct FileListPage {
   @State isLoading: boolean = true;
   @State searchText: string = '';
   @StorageLink('refreshCounter') @Watch('onRefreshCounter') refreshCounter: number = 0;
+  @StorageLink('openFilePath') @Watch('onOpenFilePathChanged') openFilePath: string = '';
 
   private fileService: FileService | null = null;
+  private isOpeningFile: boolean = false; // 防止重复打开
 
   aboutToAppear() {
+    hilog.info(DOMAIN, 'testTag', 'FileListPage aboutToAppear, openFilePath: %{public}s', this.openFilePath);
     this.initAndLoad();
-    this.checkAutoOpenFile();
+    // 检查是否有待打开的文件
+    this.checkAndOpenFile();
   }
 
   onRefreshCounter() {
-    console.info('[FileListPage] refreshCounter changed:', this.refreshCounter);
+    hilog.info(DOMAIN, 'testTag', 'FileListPage refreshCounter changed: %{public}d', this.refreshCounter);
     this.updateProgressFromStorage();
+  }
+
+  onOpenFilePathChanged() {
+    hilog.info(DOMAIN, 'testTag', 'FileListPage openFilePath changed: %{public}s', this.openFilePath);
+    this.checkAndOpenFile();
+  }
+
+  private checkAndOpenFile(): void {
+    hilog.info(DOMAIN, 'testTag', 'FileListPage checkAndOpenFile, openFilePath: %{public}s, isOpeningFile: %{public}s', 
+      this.openFilePath, this.isOpeningFile ? 'true' : 'false');
+    if (this.openFilePath && this.openFilePath.length > 0 && !this.isOpeningFile) {
+      this.isOpeningFile = true;
+      const filePath = this.openFilePath;
+      // 清除标志，防止其他地方再次触发
+      AppStorage.set('openFilePath', '');
+      hilog.info(DOMAIN, 'testTag', 'FileListPage Auto opening file: %{public}s', filePath);
+
+      setTimeout(() => {
+        const doc = new DocumentInfo();
+        doc.id = `doc_${Date.now()}`;
+        doc.name = filePath.substring(filePath.lastIndexOf('/') + 1);
+        doc.path = filePath;
+        hilog.info(DOMAIN, 'testTag', 'FileListPage Opening document: %{public}s, path: %{public}s', doc.name, doc.path);
+        this.openDocument(doc);
+        this.isOpeningFile = false;
+      }, 100);
+    }
   }
 
   private updateProgressFromStorage(): void {
@@ -41,24 +75,7 @@ struct FileListPage {
   }
 
   onPageShow() {
-    this.checkAutoOpenFile();
     this.updateProgressFromStorage();
-  }
-
-  private checkAutoOpenFile(): void {
-    const openFilePath = AppStorage.get<string>('openFilePath');
-    if (openFilePath && openFilePath.length > 0) {
-      console.info('[FileListPage] Auto opening file:', openFilePath);
-      AppStorage.set('openFilePath', '');
-
-      setTimeout(() => {
-        const doc = new DocumentInfo();
-        doc.id = `doc_${Date.now()}`;
-        doc.name = openFilePath.substring(openFilePath.lastIndexOf('/') + 1);
-        doc.path = openFilePath;
-        this.openDocument(doc);
-      }, 100);
-    }
   }
 
   private async initAndLoad(): Promise<void> {
@@ -232,12 +249,17 @@ struct FileListPage {
   }
 
   private openDocument(doc: DocumentInfo): void {
+    hilog.info(DOMAIN, 'testTag', 'FileListPage openDocument: %{public}s, path: %{public}s', doc.name, doc.path);
     router.pushUrl({
       url: 'pages/ReaderPage',
       params: {
         documentPath: doc.path,
         documentName: doc.name
       }
+    }).then(() => {
+      hilog.info(DOMAIN, 'testTag', 'FileListPage pushUrl succeeded');
+    }).catch((err: Error) => {
+      hilog.error(DOMAIN, 'testTag', 'FileListPage pushUrl failed: %{public}s', JSON.stringify(err));
     });
   }
 

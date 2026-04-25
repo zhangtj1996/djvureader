@@ -1,8 +1,41 @@
 import router from '@ohos.router';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const DOMAIN = 0x0000;
 
 @Entry
 @Component
 struct Index {
+  @StorageLink('openFilePath') @Watch('onOpenFilePathChanged') openFilePath: string = '';
+
+  onOpenFilePathChanged() {
+    hilog.info(DOMAIN, 'testTag', 'Index openFilePath changed: %{public}s', this.openFilePath);
+    this.checkAndOpenFile();
+  }
+
+  aboutToAppear() {
+    hilog.info(DOMAIN, 'testTag', 'Index aboutToAppear, openFilePath: %{public}s', this.openFilePath);
+    this.checkAndOpenFile();
+  }
+
+  private checkAndOpenFile(): void {
+    if (this.openFilePath && this.openFilePath.length > 0) {
+      const filePath = this.openFilePath;
+      
+      hilog.info(DOMAIN, 'testTag', 'Index: External file detected, navigating to FileListPage: %{public}s', filePath);
+      // 使用 replaceUrl 替换 Index，这样 FileListPage 成为根页面
+      setTimeout(() => {
+        router.replaceUrl({
+          url: 'pages/FileListPage'
+        }).then(() => {
+          hilog.info(DOMAIN, 'testTag', 'Index: navigate to FileListPage succeeded');
+        }).catch((err: Error) => {
+          hilog.error(DOMAIN, 'testTag', 'Index: navigate to FileListPage failed: %{public}s', JSON.stringify(err));
+        });
+      }, 100);
+    }
+  }
+
   build() {
     Column() {
       Text($r('app.string.index_app_name'))
