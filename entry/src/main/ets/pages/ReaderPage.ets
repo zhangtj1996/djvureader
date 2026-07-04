@@ -10,6 +10,7 @@ import { pdfViewManager, PdfView } from '@kit.PDFKit';
 import pdfService from '@hms.officeservice.pdfservice';
 import common from '@ohos.app.ability.common';
 import promptAction from '@ohos.promptAction';
+import display from '@ohos.display';
 
 @Entry
 @Component
@@ -25,6 +26,7 @@ struct ReaderPage {
   @StorageLink('refreshCounter') refreshCounter: number = 0;
   @State offsetX: number = 0;
   @State offsetY: number = 0;
+  @State isLandscape: boolean = false;
   private lastOffsetX: number = 0;
   private lastOffsetY: number = 0;
   private lastZoomLevel: number = 1.0;
@@ -52,6 +54,14 @@ struct ReaderPage {
       this.initDocumentService();
       this.openDocument();
     }
+
+    const defaultDisplay = display.getDefaultDisplaySync();
+    this.isLandscape = defaultDisplay.orientation === display.Orientation.LANDSCAPE;
+
+    display.on('change', () => {
+      const d = display.getDefaultDisplaySync();
+      this.isLandscape = d.orientation === display.Orientation.LANDSCAPE;
+    });
   }
 
   onBackPress(): boolean {
@@ -60,6 +70,7 @@ struct ReaderPage {
   }
 
   aboutToDisappear() {
+    display.off('change');
     this.saveProgressToStorage();
     if (!this.progressSaved) {
       this.fileService?.saveReadingProgress(this.documentPath, this.readingState.currentPage);
@@ -216,193 +227,316 @@ struct ReaderPage {
         .backgroundColor('#80000000')
       }
 
-      if (this.isLoading) {
-        Column() {
-          LoadingProgress()
-            .width(48)
-            .height(48)
-            .color('#2196F3')
+      if (!this.isLandscape) {
+        this.buildContent()
 
-          Text($r('app.string.loading_document'))
-            .fontSize(16)
-            .fontColor('#666666')
-            .margin({ top: 16 })
+        if (this.showControlBar && !this.isLoading && !this.errorMessage) {
+          this.buildPortraitControlBar()
         }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
-      } else if (this.errorMessage) {
-        Column() {
-          Text('⚠️')
-            .fontSize(60)
-
-          Text(this.errorMessage)
-            .fontSize(16)
-            .fontColor('#FF5722')
-            .margin({ top: 16 })
-            .textAlign(TextAlign.Center)
-
-          Button($r('app.string.back_button'))
-            .margin({ top: 24 })
-            .onClick(() => {
-              router.back();
-            })
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
-        .padding({ left: 32, right: 32 })
-      } else if (this.isPdfMode) {
-        PdfView({
-          controller: this.pdfController!,
-          pageLayout: pdfService.PageLayout.LAYOUT_SINGLE,
-          isContinuous: false,
-          showScroll: true,
-          pageFit: pdfService.PageFit.FIT_PAGE
-        })
-        .width('100%')
-        .layoutWeight(1)
       } else {
-        Stack() {
-          if (this.currentPageImage) {
-            Image(this.currentPageImage)
-              .width('100%')
-              .height('100%')
-              .objectFit(ImageFit.Contain)
-              .translate({ x: this.offsetX, y: this.offsetY })
-              .scale({
-                x: this.readingState.zoomLevel,
-                y: this.readingState.zoomLevel
-              })
-              .rotate({ angle: this.readingState.rotation })
-              .gesture(
-                GestureGroup(GestureMode.Parallel,
-                  TapGesture({ count: 1 })
-                    .onAction(() => {
-                      this.toggleControlBar();
-                    }),
-                  TapGesture({ count: 2 })
-                    .onAction(() => {
-                      this.toggleZoomLevel();
-                    }),
-                  PanGesture()
-                    .onActionStart(() => {
-                      this.lastOffsetX = this.offsetX;
-                      this.lastOffsetY = this.offsetY;
-                    })
-                    .onActionUpdate((event: GestureEvent) => {
-                      this.offsetX = this.lastOffsetX + event.offsetX;
-                      this.offsetY = this.lastOffsetY + event.offsetY;
-                    }),
-                  PinchGesture()
-                    .onActionStart(() => {
-                      this.lastOffsetX = this.offsetX;
-                      this.lastOffsetY = this.offsetY;
-                      this.lastZoomLevel = this.readingState.zoomLevel;
-                    })
-                    .onActionUpdate((event: GestureEvent) => {
-                      const newZoom = this.lastZoomLevel * event.scale;
-                      this.readingState.zoomLevel = Math.min(Math.max(newZoom, 0.5), 4.0);
-                      this.offsetX = this.lastOffsetX * event.scale;
-                      this.offsetY = this.lastOffsetY * event.scale;
-                    })
-                    .onActionEnd(() => {
-                      this.lastOffsetX = this.offsetX;
-                      this.lastOffsetY = this.offsetY;
-                    })
-                )
-              )
-          } else {
-            Text($r('app.string.load_page_failed'))
-              .fontSize(16)
-              .fontColor('#999999')
+        Row() {
+          this.buildContent()
+
+          if (this.showControlBar && !this.isLoading && !this.errorMessage) {
+            this.buildLandscapeControlBar()
           }
         }
         .width('100%')
         .layoutWeight(1)
-        .backgroundColor('#333333')
-      }
-
-      if (this.showControlBar && !this.isLoading && !this.errorMessage) {
-        Column() {
-          Slider({
-            value: this.readingState.currentPage,
-            min: 1,
-            max: this.readingState.totalPages,
-            step: 1,
-            style: SliderStyle.OutSet
-          })
-            .width('100%')
-            .height(20)
-            .blockColor('#FFFFFF')
-            .trackColor('#666666')
-            .selectedColor('#2196F3')
-            .showTips(true)
-            .onChange((value: number) => {
-              const targetPage = Math.round(value);
-              if (targetPage !== this.readingState.currentPage) {
-                if (this.isPdfMode && this.pdfController) {
-                  this.pdfController.goToPage(targetPage - 1);
-                } else {
-                  this.goToPage(targetPage);
-                }
-              }
-            })
-
-          Row() {
-            Text('◀')
-              .fontSize(24)
-              .fontColor('#FFFFFF')
-              .padding(12)
-              .onClick(() => {
-                this.prevPage();
-              })
-
-            Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
-              .fontSize(16)
-              .fontColor('#FFFFFF')
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-              .onClick(() => {
-                this.showPageJumpDialog();
-              })
-
-            Text('▶')
-              .fontSize(24)
-              .fontColor('#FFFFFF')
-              .padding(12)
-              .onClick(() => {
-                this.nextPage();
-              })
-
-            if (!this.isPdfMode) {
-              Text('−')
-                .fontSize(24)
-                .fontColor('#FFFFFF')
-                .padding(12)
-                .onClick(() => {
-                  this.zoomOut();
-                })
-
-              Text('+')
-                .fontSize(24)
-                .fontColor('#FFFFFF')
-                .padding(12)
-                .onClick(() => {
-                  this.zoomIn();
-                })
-            }
-          }
-          .width('100%')
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-        .backgroundColor('#80000000')
       }
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#333333')
+  }
+
+  @Builder
+  buildContent() {
+    if (this.isLoading) {
+      Column() {
+        LoadingProgress()
+          .width(48)
+          .height(48)
+          .color('#2196F3')
+
+        Text($r('app.string.loading_document'))
+          .fontSize(16)
+          .fontColor('#666666')
+          .margin({ top: 16 })
+      }
+      .width('100%')
+      .height('100%')
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.Center)
+    } else if (this.errorMessage) {
+      Column() {
+        Text('⚠️')
+          .fontSize(60)
+
+        Text(this.errorMessage)
+          .fontSize(16)
+          .fontColor('#FF5722')
+          .margin({ top: 16 })
+          .textAlign(TextAlign.Center)
+
+        Button($r('app.string.back_button'))
+          .margin({ top: 24 })
+          .onClick(() => {
+            router.back();
+          })
+      }
+      .width('100%')
+      .height('100%')
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.Center)
+      .padding({ left: 32, right: 32 })
+    } else if (this.isPdfMode) {
+      Stack() {
+        PdfView({
+          controller: this.pdfController!,
+          pageLayout: pdfService.PageLayout.LAYOUT_SINGLE,
+          isContinuous: false,
+          showScroll: true,
+          pageFit: this.isLandscape ? pdfService.PageFit.FIT_WIDTH : pdfService.PageFit.FIT_PAGE
+        })
+        .width('100%')
+        .height('100%')
+      }
+      .width('100%')
+      .height('100%')
+      .layoutWeight(1)
+      .gesture(
+        TapGesture({ count: 1 })
+          .onAction(() => {
+            this.toggleControlBar();
+          })
+      )
+    } else {
+      Stack() {
+        if (this.currentPageImage) {
+          Image(this.currentPageImage)
+            .width('100%')
+            .height('100%')
+            .objectFit(ImageFit.Contain)
+            .translate({ x: this.offsetX, y: this.offsetY })
+            .scale({
+              x: this.readingState.zoomLevel,
+              y: this.readingState.zoomLevel
+            })
+            .rotate({ angle: this.readingState.rotation })
+            .gesture(
+              GestureGroup(GestureMode.Parallel,
+                TapGesture({ count: 1 })
+                  .onAction(() => {
+                    this.toggleControlBar();
+                  }),
+                TapGesture({ count: 2 })
+                  .onAction(() => {
+                    this.toggleZoomLevel();
+                  }),
+                PanGesture()
+                  .onActionStart(() => {
+                    this.lastOffsetX = this.offsetX;
+                    this.lastOffsetY = this.offsetY;
+                  })
+                  .onActionUpdate((event: GestureEvent) => {
+                    this.offsetX = this.lastOffsetX + event.offsetX;
+                    this.offsetY = this.lastOffsetY + event.offsetY;
+                  }),
+                PinchGesture()
+                  .onActionStart(() => {
+                    this.lastOffsetX = this.offsetX;
+                    this.lastOffsetY = this.offsetY;
+                    this.lastZoomLevel = this.readingState.zoomLevel;
+                  })
+                  .onActionUpdate((event: GestureEvent) => {
+                    const newZoom = this.lastZoomLevel * event.scale;
+                    this.readingState.zoomLevel = Math.min(Math.max(newZoom, 0.5), 4.0);
+                    this.offsetX = this.lastOffsetX * event.scale;
+                    this.offsetY = this.lastOffsetY * event.scale;
+                  })
+                  .onActionEnd(() => {
+                    this.lastOffsetX = this.offsetX;
+                    this.lastOffsetY = this.offsetY;
+                  })
+              )
+            )
+        } else {
+          Text($r('app.string.load_page_failed'))
+            .fontSize(16)
+            .fontColor('#999999')
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .layoutWeight(1)
+      .backgroundColor('#333333')
+    }
+  }
+
+  @Builder
+  buildPortraitControlBar() {
+    Column() {
+      Slider({
+        value: this.readingState.currentPage,
+        min: 1,
+        max: this.readingState.totalPages,
+        step: 1,
+        style: SliderStyle.OutSet
+      })
+        .width('100%')
+        .height(20)
+        .blockColor('#FFFFFF')
+        .trackColor('#666666')
+        .selectedColor('#2196F3')
+        .showTips(true)
+        .onChange((value: number) => {
+          const targetPage = Math.round(value);
+          if (targetPage !== this.readingState.currentPage) {
+            if (this.isPdfMode && this.pdfController) {
+              this.pdfController.goToPage(targetPage - 1);
+            } else {
+              this.goToPage(targetPage);
+            }
+          }
+        })
+
+      Row() {
+        Text('◀')
+          .fontSize(24)
+          .fontColor('#FFFFFF')
+          .padding(12)
+          .onClick(() => {
+            this.prevPage();
+          })
+
+        Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
+          .fontSize(16)
+          .fontColor('#FFFFFF')
+          .layoutWeight(1)
+          .textAlign(TextAlign.Center)
+          .onClick(() => {
+            this.showPageJumpDialog();
+          })
+
+        Text('▶')
+          .fontSize(24)
+          .fontColor('#FFFFFF')
+          .padding(12)
+          .onClick(() => {
+            this.nextPage();
+          })
+
+        if (!this.isPdfMode) {
+          Text('−')
+            .fontSize(24)
+            .fontColor('#FFFFFF')
+            .padding(12)
+            .onClick(() => {
+              this.zoomOut();
+            })
+
+          Text('+')
+            .fontSize(24)
+            .fontColor('#FFFFFF')
+            .padding(12)
+            .onClick(() => {
+              this.zoomIn();
+            })
+        }
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+    .backgroundColor('#80000000')
+  }
+
+  @Builder
+  buildLandscapeControlBar() {
+    Column() {
+      Slider({
+        value: this.readingState.currentPage,
+        min: 1,
+        max: this.readingState.totalPages,
+        step: 1,
+        style: SliderStyle.OutSet,
+        direction: Axis.Vertical
+      })
+        .width(20)
+        .layoutWeight(1)
+        .blockColor('#FFFFFF')
+        .trackColor('#666666')
+        .selectedColor('#2196F3')
+        .showTips(true)
+        .onChange((value: number) => {
+          const targetPage = Math.round(value);
+          if (targetPage !== this.readingState.currentPage) {
+            if (this.isPdfMode && this.pdfController) {
+              this.pdfController.goToPage(targetPage - 1);
+            } else {
+              this.goToPage(targetPage);
+            }
+          }
+        })
+        .margin({ top: 8, bottom: 8 })
+
+      Text(`${this.readingState.currentPage}/${this.readingState.totalPages}`)
+        .fontSize(12)
+        .fontColor('#FFFFFF')
+        .textAlign(TextAlign.Center)
+        .width('100%')
+        .onClick(() => {
+          this.showPageJumpDialog();
+        })
+
+      Row() {
+        Text('◀')
+          .fontSize(20)
+          .fontColor('#FFFFFF')
+          .padding(8)
+          .onClick(() => {
+            this.prevPage();
+          })
+
+        Text('▶')
+          .fontSize(20)
+          .fontColor('#FFFFFF')
+          .padding(8)
+          .onClick(() => {
+            this.nextPage();
+          })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+
+      if (!this.isPdfMode) {
+        Row() {
+          Text('−')
+            .fontSize(20)
+            .fontColor('#FFFFFF')
+            .padding(8)
+            .onClick(() => {
+              this.zoomOut();
+            })
+
+          Text('+')
+            .fontSize(20)
+            .fontColor('#FFFFFF')
+            .padding(8)
+            .onClick(() => {
+              this.zoomIn();
+            })
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.Center)
+      }
+    }
+    .width(60)
+    .height('100%')
+    .padding({ top: 8, bottom: 8 })
+    .backgroundColor('#80000000')
+    .justifyContent(FlexAlign.SpaceEvenly)
   }
 
   private prevPage(): void {
@@ -452,6 +586,12 @@ struct ReaderPage {
       );
 
       this.currentPageImage = await this.createPixelMapFromBuffer(renderResult);
+
+      if (this.isLandscape && !this.isPdfMode) {
+        const defaultDisplay = display.getDefaultDisplaySync();
+        const displayWidthVp = px2vp(defaultDisplay.width);
+        this.readingState.zoomLevel = displayWidthVp / width;
+      }
 
     } catch (error) {
       console.error('[ReaderPage] 渲染页面失败:', error);
