@@ -35,6 +35,7 @@ struct ReaderPage {
   private lastZoomLevel: number = 1.0;
   private fitZoomLevel: number = 1.0;
   private renderToken: number = 0;
+  private appliedSeq: number = 0;
   private pendingPage: number = 0;
   private pendingMaxWidth: number = 0;
   private isRendering: boolean = false;
@@ -761,7 +762,7 @@ struct ReaderPage {
 
     try {
       const pageInfo = await decoder.getPageInfo(page);
-      if (token !== this.renderToken) {
+      if (token < this.appliedSeq) {
         return;
       }
 
@@ -775,14 +776,15 @@ struct ReaderPage {
       }
 
       const renderResult = await decoder.renderPage(page, renderWidth, renderHeight);
-      if (token !== this.renderToken) {
+      if (token < this.appliedSeq) {
         return;
       }
 
       const pixelMap = await this.createPixelMapFromBuffer(renderResult);
-      if (token !== this.renderToken) {
+      if (token < this.appliedSeq) {
         return;
       }
+      this.appliedSeq = token;
       this.currentPageImage = pixelMap;
 
       if (this.isLandscape && !this.isPdfMode && nativeWidth > 0) {

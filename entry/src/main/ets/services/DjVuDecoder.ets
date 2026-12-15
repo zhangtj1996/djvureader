@@ -18,19 +18,19 @@ interface DjVuPageInfoResult {
 }
 
 interface DjVuNativeModule {
-  openDocument(path: string): DjVuNativeResult;
-  closeDocument(handle: number): void;
-  getPageInfo(handle: number, pageIndex: number): DjVuPageInfoResult;
-  renderPage(handle: number, pageIndex: number, width: number, height: number): ArrayBuffer;
-  getPageCount(handle: number): number;
+  openDocument(path: string): Promise<DjVuNativeResult>;
+  closeDocument(handle: number): Promise<void>;
+  getPageInfo(handle: number, pageIndex: number): Promise<DjVuPageInfoResult>;
+  renderPage(handle: number, pageIndex: number, width: number, height: number): Promise<ArrayBuffer>;
+  getPageCount(handle: number): Promise<number>;
 }
 
 interface NativeModuleWrapper {
-  openDocument?(path: string): DjVuNativeResult;
-  closeDocument?(handle: number): void;
-  getPageInfo?(handle: number, pageIndex: number): DjVuPageInfoResult;
-  renderPage?(handle: number, pageIndex: number, width: number, height: number): ArrayBuffer;
-  getPageCount?(handle: number): number;
+  openDocument?(path: string): Promise<DjVuNativeResult>;
+  closeDocument?(handle: number): Promise<void>;
+  getPageInfo?(handle: number, pageIndex: number): Promise<DjVuPageInfoResult>;
+  renderPage?(handle: number, pageIndex: number, width: number, height: number): Promise<ArrayBuffer>;
+  getPageCount?(handle: number): Promise<number>;
   default?: NativeModuleWrapper;
 }
 
@@ -171,7 +171,7 @@ export class DjVuDecoder implements IDocumentDecoder {
     if (this.nativeModule) {
       try {
         console.info('[DjVuDecoder] Calling native openDocument with path:', path);
-        const result = this.nativeModule.openDocument(path);
+        const result = await this.nativeModule.openDocument(path);
         console.info('[DjVuDecoder] Native openDocument returned:', JSON.stringify(result));
         
         this.documentHandle = Number(result.handle) || 0;
@@ -180,7 +180,7 @@ export class DjVuDecoder implements IDocumentDecoder {
           this.totalPages = Number(result.pageCount);
           console.info('[DjVuDecoder] Got pageCount from result.pageCount:', this.totalPages);
         } else if (this.documentHandle > 0) {
-          this.totalPages = this.nativeModule.getPageCount(this.documentHandle);
+          this.totalPages = await this.nativeModule.getPageCount(this.documentHandle);
           console.info('[DjVuDecoder] Got pageCount from getPageCount:', this.totalPages);
         }
         
@@ -212,7 +212,7 @@ export class DjVuDecoder implements IDocumentDecoder {
   async closeDocument(): Promise<void> {
     if (this.nativeModule && this.documentHandle > 0) {
       try {
-        this.nativeModule.closeDocument(this.documentHandle);
+        await this.nativeModule.closeDocument(this.documentHandle);
       } catch (e) {
         console.warn('[DjVuDecoder] Native close failed:', e);
       }
@@ -228,7 +228,7 @@ export class DjVuDecoder implements IDocumentDecoder {
     
     if (this.nativeModule && this.documentHandle > 0) {
       try {
-        const info = this.nativeModule.getPageInfo(this.documentHandle, pageNumber - 1);
+        const info = await this.nativeModule.getPageInfo(this.documentHandle, pageNumber - 1);
         pageInfo.width = info.width;
         pageInfo.height = info.height;
         pageInfo.dpi = info.dpi;
@@ -249,7 +249,7 @@ export class DjVuDecoder implements IDocumentDecoder {
     if (this.nativeModule && this.documentHandle > 0) {
       try {
         console.info('[DjVuDecoder] Calling native renderPage for page', pageNumber, 'handle', this.documentHandle, 'size', width, 'x', height);
-        const buffer = this.nativeModule.renderPage(
+        const buffer = await this.nativeModule.renderPage(
           this.documentHandle,
           pageNumber - 1,
           width,
