@@ -249,26 +249,34 @@ struct ReaderPage {
     Column() {
       if (this.showControlBar) {
         Row() {
-          Text('←')
-            .fontSize(24)
-            .fontColor('#FFFFFF')
-            .onClick(() => {
-              this.saveProgressToStorage();
-              router.back();
-            })
-            .padding(12)
+          Column() {
+            SymbolGlyph($r('sys.symbol.arrow_left'))
+              .fontSize(20)
+              .fontColor([Color.White])
+          }
+          .width(36)
+          .height(36)
+          .borderRadius(18)
+          .backgroundColor('#33FFFFFF')
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.saveProgressToStorage();
+            router.back();
+          })
 
           Text(this.documentName)
             .fontSize(16)
+            .fontWeight(FontWeight.Medium)
             .fontColor('#FFFFFF')
             .layoutWeight(1)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .margin({ left: 12 })
         }
         .width('100%')
         .height(56)
-        .padding({ left: 8, right: 16 })
-        .backgroundColor('#80000000')
+        .padding({ left: 12, right: 16 })
+        .backgroundColor('#CC1A1A1A')
       }
 
       if (!this.isLandscape) {
@@ -301,11 +309,11 @@ struct ReaderPage {
         LoadingProgress()
           .width(48)
           .height(48)
-          .color('#2196F3')
+          .color('#2F6BFF')
 
         Text($r('app.string.loading_document'))
-          .fontSize(16)
-          .fontColor('#666666')
+          .fontSize(15)
+          .fontColor('#AAAAAA')
           .margin({ top: 16 })
       }
       .width('100%')
@@ -314,16 +322,23 @@ struct ReaderPage {
       .justifyContent(FlexAlign.Center)
     } else if (this.errorMessage) {
       Column() {
-        Text('⚠️')
-          .fontSize(60)
+        SymbolGlyph($r('sys.symbol.exclamationmark_triangle'))
+          .fontSize(56)
+          .fontColor(['#FF6B57'])
 
         Text(this.errorMessage)
-          .fontSize(16)
-          .fontColor('#FF5722')
+          .fontSize(15)
+          .fontColor('#FFB4AB')
           .margin({ top: 16 })
           .textAlign(TextAlign.Center)
 
         Button($r('app.string.back_button'))
+          .fontSize(15)
+          .fontColor(Color.White)
+          .height(40)
+          .padding({ left: 24, right: 24 })
+          .backgroundColor('#2F6BFF')
+          .borderRadius(20)
           .margin({ top: 24 })
           .onClick(() => {
             router.back();
@@ -459,8 +474,8 @@ struct ReaderPage {
         .width('100%')
         .height(20)
         .blockColor('#FFFFFF')
-        .trackColor('#666666')
-        .selectedColor('#2196F3')
+        .trackColor('#4DFFFFFF')
+        .selectedColor('#2F6BFF')
         .showTips(true)
         .onChange((value: number, mode: SliderChangeMode) => {
           const targetPage = Math.round(value);
@@ -478,16 +493,23 @@ struct ReaderPage {
         })
 
       Row() {
-        Text('◀')
-          .fontSize(24)
-          .fontColor('#FFFFFF')
-          .padding(12)
-          .onClick(() => {
-            this.prevPage();
-          })
+        Column() {
+          SymbolGlyph($r('sys.symbol.chevron_left'))
+            .fontSize(20)
+            .fontColor([Color.White])
+        }
+        .width(40)
+        .height(40)
+        .borderRadius(20)
+        .backgroundColor('#33FFFFFF')
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.prevPage();
+        })
 
         Text(`${this.readingState.currentPage} / ${this.readingState.totalPages}`)
-          .fontSize(16)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
           .fontColor('#FFFFFF')
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
@@ -495,37 +517,59 @@ struct ReaderPage {
             this.showPageJumpDialog();
           })
 
-        Text('▶')
-          .fontSize(24)
-          .fontColor('#FFFFFF')
-          .padding(12)
-          .onClick(() => {
-            this.nextPage();
-          })
+        Column() {
+          SymbolGlyph($r('sys.symbol.chevron_right'))
+            .fontSize(20)
+            .fontColor([Color.White])
+        }
+        .width(40)
+        .height(40)
+        .borderRadius(20)
+        .backgroundColor('#33FFFFFF')
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.nextPage();
+        })
 
         if (!this.isPdfMode) {
-          Text('−')
-            .fontSize(24)
-            .fontColor('#FFFFFF')
-            .padding(12)
-            .onClick(() => {
-              this.zoomOut();
-            })
+          Column() {
+            SymbolGlyph($r('sys.symbol.minus'))
+              .fontSize(18)
+              .fontColor([Color.White])
+          }
+          .width(40)
+          .height(40)
+          .borderRadius(20)
+          .backgroundColor('#33FFFFFF')
+          .justifyContent(FlexAlign.Center)
+          .margin({ left: 8 })
+          .onClick(() => {
+            this.zoomOut();
+          })
 
-          Text('+')
-            .fontSize(24)
-            .fontColor('#FFFFFF')
-            .padding(12)
-            .onClick(() => {
-              this.zoomIn();
-            })
+          Column() {
+            SymbolGlyph($r('sys.symbol.plus'))
+              .fontSize(18)
+              .fontColor([Color.White])
+          }
+          .width(40)
+          .height(40)
+          .borderRadius(20)
+          .backgroundColor('#33FFFFFF')
+          .justifyContent(FlexAlign.Center)
+          .margin({ left: 8 })
+          .onClick(() => {
+            this.zoomIn();
+          })
         }
       }
       .width('100%')
+      .margin({ top: 6 })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-    .backgroundColor('#80000000')
+    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+    .backgroundColor('#CC1A1A1A')
+    .borderRadius({ topLeft: 20, topRight: 20 })
   }
 
   @Builder
@@ -542,8 +586,8 @@ struct ReaderPage {
         .width(20)
         .layoutWeight(1)
         .blockColor('#FFFFFF')
-        .trackColor('#666666')
-        .selectedColor('#2196F3')
+        .trackColor('#4DFFFFFF')
+        .selectedColor('#2F6BFF')
         .showTips(true)
         .onChange((value: number, mode: SliderChangeMode) => {
           const targetPage = Math.round(value);
@@ -562,7 +606,7 @@ struct ReaderPage {
         .margin({ top: 8, bottom: 8 })
 
       Text(`${this.readingState.currentPage}/${this.readingState.totalPages}`)
-        .fontSize(12)
+        .fontSize(11)
         .fontColor('#FFFFFF')
         .textAlign(TextAlign.Center)
         .width('100%')
@@ -570,52 +614,77 @@ struct ReaderPage {
           this.showPageJumpDialog();
         })
 
-      Row() {
-        Text('◀')
-          .fontSize(20)
-          .fontColor('#FFFFFF')
-          .padding(8)
+      Column() {
+        Column() {
+          SymbolGlyph($r('sys.symbol.chevron_left'))
+            .fontSize(18)
+            .fontColor([Color.White])
+        }
+        .width(36)
+        .height(36)
+        .borderRadius(18)
+        .backgroundColor('#33FFFFFF')
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.prevPage();
+        })
+
+        Column() {
+          SymbolGlyph($r('sys.symbol.chevron_right'))
+            .fontSize(18)
+            .fontColor([Color.White])
+        }
+        .width(36)
+        .height(36)
+        .borderRadius(18)
+        .backgroundColor('#33FFFFFF')
+        .justifyContent(FlexAlign.Center)
+        .margin({ top: 8 })
+        .onClick(() => {
+          this.nextPage();
+        })
+
+        if (!this.isPdfMode) {
+          Column() {
+            SymbolGlyph($r('sys.symbol.minus'))
+              .fontSize(16)
+              .fontColor([Color.White])
+          }
+          .width(36)
+          .height(36)
+          .borderRadius(18)
+          .backgroundColor('#33FFFFFF')
+          .justifyContent(FlexAlign.Center)
+          .margin({ top: 8 })
           .onClick(() => {
-            this.prevPage();
+            this.zoomOut();
           })
 
-        Text('▶')
-          .fontSize(20)
-          .fontColor('#FFFFFF')
-          .padding(8)
+          Column() {
+            SymbolGlyph($r('sys.symbol.plus'))
+              .fontSize(16)
+              .fontColor([Color.White])
+          }
+          .width(36)
+          .height(36)
+          .borderRadius(18)
+          .backgroundColor('#33FFFFFF')
+          .justifyContent(FlexAlign.Center)
+          .margin({ top: 8 })
           .onClick(() => {
-            this.nextPage();
+            this.zoomIn();
           })
+        }
       }
       .width('100%')
-      .justifyContent(FlexAlign.Center)
-
-      if (!this.isPdfMode) {
-        Row() {
-          Text('−')
-            .fontSize(20)
-            .fontColor('#FFFFFF')
-            .padding(8)
-            .onClick(() => {
-              this.zoomOut();
-            })
-
-          Text('+')
-            .fontSize(20)
-            .fontColor('#FFFFFF')
-            .padding(8)
-            .onClick(() => {
-              this.zoomIn();
-            })
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Center)
-      }
+      .alignItems(HorizontalAlign.Center)
+      .margin({ top: 8 })
     }
-    .width(60)
+    .width(64)
     .height('100%')
-    .padding({ top: 8, bottom: 8 })
-    .backgroundColor('#80000000')
+    .padding({ top: 12, bottom: 12 })
+    .backgroundColor('#CC1A1A1A')
+    .borderRadius({ topLeft: 20, bottomLeft: 20 })
     .justifyContent(FlexAlign.SpaceEvenly)
   }
 
