@@ -107,6 +107,54 @@
     {
       "name": "back_button",
       "value": "Back"
+    },
+    {
+      "name": "delete_confirm_title",
+      "value": "Delete Document"
+    },
+    {
+      "name": "delete_confirm_message",
+      "value": "Delete \"%s\"? This file cannot be recovered after deletion."
+    },
+    {
+      "name": "cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "delete",
+      "value": "Delete"
+    },
+    {
+      "name": "delete_success",
+      "value": "Deleted"
+    },
+    {
+      "name": "delete_failed",
+      "value": "Delete failed, please retry"
+    },
+    {
+      "name": "import_success",
+      "value": "%d documents imported"
+    },
+    {
+      "name": "selected_count",
+      "value": "%d selected"
+    },
+    {
+      "name": "select_all",
+      "value": "Select all"
+    },
+    {
+      "name": "deselect_all",
+      "value": "Deselect all"
+    },
+    {
+      "name": "delete_count",
+      "value": "Delete (%d)"
+    },
+    {
+      "name": "delete_confirm_message_multi",
+      "value": "Delete %d selected documents? These files cannot be recovered."
     }
   ]
 }

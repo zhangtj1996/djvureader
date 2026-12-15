@@ -117,62 +117,72 @@ export class FileService {
       console.info('[FileService] 删除文档成功:', filePath);
     } catch (e) {
       console.error('[FileService] 删除文档失败:', e);
+      throw new Error('删除文档失败');
     }
   }
 
   /**
-   * 选择文件
+   * 选择文件（支持批量）
    */
-  async selectFile(): Promise<string | null> {
+  async selectFiles(maxCount: number): Promise<string[]> {
+    const importedPaths: string[] = [];
     try {
-      // 使用 FilePicker 选择文件
       const documentSelectOptions = new picker.DocumentSelectOptions();
-      documentSelectOptions.maxSelectNumber = 1;
-      
+      documentSelectOptions.maxSelectNumber = maxCount;
+
       const documentPicker = new picker.DocumentViewPicker();
       const uris = await documentPicker.select(documentSelectOptions);
-      
+
       if (uris && uris.length > 0) {
-        const uri = uris[0];
-        console.info('[FileService] 选择文件 URI:', uri);
-        
-        // 如果是 file:// 路径，使用 fileUri 转换为沙箱路径
-        if (uri.startsWith('file://')) {
-          try {
-            const sandboxPath = new fileUri.FileUri(uri).path;
-            console.info('[FileService] file:// URI 转换为沙箱路径:', sandboxPath);
-            // 如果文件已在 filesDir 内，直接返回
-            if (sandboxPath.startsWith(this.context.filesDir)) {
-              return sandboxPath;
-            }
-            // 否则复制到 filesDir，使其出现在列表中
-            const fileName = sandboxPath.substring(sandboxPath.lastIndexOf('/') + 1);
-            const destPath = `${this.context.filesDir}/${fileName}`;
-            fs.copyFileSync(sandboxPath, destPath);
-            console.info('[FileService] 文件已复制到 filesDir:', destPath);
-            return destPath;
-          } catch (e) {
-            console.warn('[FileService] URI 转换/复制失败:', e);
+        for (const uri of uris) {
+          const path = await this.importUri(uri);
+          if (path) {
+            importedPaths.push(path);
           }
         }
-        
-        // 如果是 content:// URI，尝试复制到应用目录
-        if (uri.startsWith('content://')) {
-          const copiedPath = await this.copyContentUriToFile(uri);
-          if (copiedPath) {
-            return copiedPath;
-          }
-        }
-        
-        // 返回原始 URI
-        return uri;
       }
-      
-      return null;
     } catch (error) {
       console.error('[FileService] 选择文件失败:', error);
-      return null;
     }
+    return importedPaths;
+  }
+
+  /**
+   * 导入单个 URI 到应用文件目录
+   */
+  private async importUri(uri: string): Promise<string | null> {
+    console.info('[FileService] 选择文件 URI:', uri);
+
+    // 如果是 file:// 路径，使用 fileUri 转换为沙箱路径
+    if (uri.startsWith('file://')) {
+      try {
+        const sandboxPath = new fileUri.FileUri(uri).path;
+        console.info('[FileService] file:// URI 转换为沙箱路径:', sandboxPath);
+        // 如果文件已在 filesDir 内，直接返回
+        if (sandboxPath.startsWith(this.context.filesDir)) {
+          return sandboxPath;
+        }
+        // 否则复制到 filesDir，使其出现在列表中
+        const fileName = sandboxPath.substring(sandboxPath.lastIndexOf('/') + 1);
+        const destPath = `${this.context.filesDir}/${fileName}`;
+        fs.copyFileSync(sandboxPath, destPath);
+        console.info('[FileService] 文件已复制到 filesDir:', destPath);
+        return destPath;
+      } catch (e) {
+        console.warn('[FileService] URI 转换/复制失败:', e);
+      }
+    }
+
+    // 如果是 content:// URI，尝试复制到应用目录
+    if (uri.startsWith('content://')) {
+      const copiedPath = await this.copyContentUriToFile(uri);
+      if (copiedPath) {
+        return copiedPath;
+      }
+    }
+
+    // 返回原始 URI
+    return uri;
   }
 
   /**

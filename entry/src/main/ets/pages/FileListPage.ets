@@ -13,6 +13,8 @@ struct FileListPage {
   @State documents: DocumentInfo[] = [];
   @State isLoading: boolean = true;
   @State searchText: string = '';
+  @State selectionMode: boolean = false;
+  @State selectedIds: string[] = [];
   @StorageLink('refreshCounter') @Watch('onRefreshCounter') refreshCounter: number = 0;
   @StorageLink('openFilePath') @Watch('onOpenFilePathChanged') openFilePath: string = '';
 
@@ -95,51 +97,95 @@ struct FileListPage {
   build() {
     Column() {
       Row() {
-        Text($r('app.string.index_app_name'))
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.text_primary'))
+        if (this.selectionMode) {
+          Text($r('app.string.cancel'))
+            .fontSize(15)
+            .fontColor($r('app.color.text_secondary'))
+            .onClick(() => {
+              this.exitSelection();
+            })
 
-        Blank()
+          Blank()
 
-        Button($r('app.string.select_file'))
-          .fontSize(14)
-          .backgroundColor($r('app.color.accent_green'))
+          Text($r('app.string.selected_count', this.selectedIds.length))
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
+
+          Blank()
+
+          Text(this.isAllSelected() ? $r('app.string.deselect_all') : $r('app.string.select_all'))
+            .fontSize(15)
+            .fontColor($r('app.color.brand_blue'))
+            .onClick(() => {
+              this.toggleSelectAll();
+            })
+        } else {
+          Text($r('app.string.index_app_name'))
+            .fontSize(22)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+
+          Blank()
+
+          Button() {
+            Row() {
+              SymbolGlyph($r('sys.symbol.plus'))
+                .fontSize(16)
+                .fontColor([Color.White])
+              Text($r('app.string.select_file'))
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(Color.White)
+                .margin({ left: 4 })
+            }
+          }
+          .height(38)
+          .padding({ left: 14, right: 16 })
+          .backgroundColor($r('app.color.brand_blue'))
+          .borderRadius(19)
           .onClick(() => {
             this.selectFile();
           })
-      }
-      .width('100%')
-      .height(56)
-      .padding({ left: 16, right: 16 })
-      .backgroundColor($r('app.color.title_bar_background'))
-
-      Row() {
-        Text('🔍')
-          .fontSize(18)
-          .margin({ right: 8 })
-
-        TextInput({ placeholder: $r('app.string.search_document'), text: this.searchText })
-          .layoutWeight(1)
-          .backgroundColor(Color.Transparent)
-          .onChange((value: string) => {
-            this.searchText = value;
-          })
-
-        if (this.searchText) {
-          Text('×')
-            .fontSize(18)
-            .fontColor($r('app.color.text_hint'))
-            .onClick(() => {
-              this.searchText = '';
-            })
         }
       }
       .width('100%')
-      .height(48)
+      .height(64)
       .padding({ left: 16, right: 16 })
-      .backgroundColor($r('app.color.search_bar_background'))
-      .margin({ top: 8, bottom: 8 })
+      .backgroundColor($r('app.color.card_background'))
+
+      Row() {
+        Row() {
+          SymbolGlyph($r('sys.symbol.magnifyingglass'))
+            .fontSize(18)
+            .fontColor([$r('app.color.icon_secondary')])
+            .margin({ right: 8 })
+
+          TextInput({ placeholder: $r('app.string.search_document'), text: this.searchText })
+            .layoutWeight(1)
+            .backgroundColor(Color.Transparent)
+            .onChange((value: string) => {
+              this.searchText = value;
+            })
+
+          if (this.searchText) {
+            SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
+              .fontSize(18)
+              .fontColor([$r('app.color.icon_secondary')])
+              .onClick(() => {
+                this.searchText = '';
+              })
+          }
+        }
+        .width('100%')
+        .height(44)
+        .padding({ left: 14, right: 14 })
+        .backgroundColor($r('app.color.search_bar_background'))
+        .borderRadius(22)
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16 })
+      .margin({ top: 4, bottom: 12 })
 
       if (this.isLoading) {
         Column() {
@@ -158,8 +204,9 @@ struct FileListPage {
         .justifyContent(FlexAlign.Center)
       } else if (!this.documents || this.documents.length === 0) {
         Column() {
-          Text('📄')
-            .fontSize(60)
+          SymbolGlyph($r('sys.symbol.doc_text'))
+            .fontSize(64)
+            .fontColor([$r('app.color.text_tertiary')])
 
           Text($r('app.string.no_document'))
             .fontSize(16)
@@ -175,30 +222,151 @@ struct FileListPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else {
-        List() {
+        List({ space: 12 }) {
           ForEach(this.getDisplayedDocuments(), (doc: DocumentInfo) => {
             ListItem() {
               DocumentCard({
                 document: doc,
+                selectionMode: this.selectionMode,
+                isSelected: this.selectedIds.includes(doc.id),
                 onCardClick: (document: DocumentInfo) => {
                   this.openDocument(document);
                 },
                 onCardDelete: (document: DocumentInfo) => {
                   this.deleteDocument(document);
+                },
+                onCardLongPress: (document: DocumentInfo) => {
+                  this.enterSelection(document);
+                },
+                onCardToggleSelect: (document: DocumentInfo) => {
+                  this.toggleSelect(document);
                 }
               })
             }
-            .margin({ top: 8, bottom: 8, left: 16, right: 16 })
+            .margin({ left: 16, right: 16 })
           }, (doc: DocumentInfo) => doc.id)
         }
         .width('100%')
         .layoutWeight(1)
-        .padding({ top: 8, bottom: 8 })
+        .padding({ top: 4, bottom: 16 })
+      }
+
+      if (this.selectionMode) {
+        Row() {
+          Button() {
+            Row({ space: 6 }) {
+              SymbolGlyph($r('sys.symbol.ohos_trash'))
+                .fontSize(18)
+                .fontColor([Color.White])
+              Text($r('app.string.delete_count', this.selectedIds.length))
+                .fontSize(16)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(Color.White)
+            }
+          }
+          .width('100%')
+          .height(48)
+          .borderRadius(24)
+          .backgroundColor($r('app.color.danger_red'))
+          .enabled(this.selectedIds.length > 0)
+          .opacity(this.selectedIds.length > 0 ? 1 : 0.4)
+          .onClick(() => {
+            this.deleteSelected();
+          })
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+        .backgroundColor($r('app.color.card_background'))
       }
     }
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.page_background'))
+  }
+
+  onBackPress(): boolean {
+    if (this.selectionMode) {
+      this.exitSelection();
+      return true;
+    }
+    return false;
+  }
+
+  private enterSelection(doc: DocumentInfo): void {
+    this.selectionMode = true;
+    this.selectedIds = [doc.id];
+  }
+
+  private toggleSelect(doc: DocumentInfo): void {
+    const index = this.selectedIds.indexOf(doc.id);
+    if (index >= 0) {
+      this.selectedIds.splice(index, 1);
+    } else {
+      this.selectedIds.push(doc.id);
+    }
+  }
+
+  private exitSelection(): void {
+    this.selectionMode = false;
+    this.selectedIds = [];
+  }
+
+  private isAllSelected(): boolean {
+    const displayed = this.getDisplayedDocuments();
+    return displayed.length > 0 && this.selectedIds.length === displayed.length;
+  }
+
+  private toggleSelectAll(): void {
+    if (this.isAllSelected()) {
+      this.selectedIds = [];
+    } else {
+      this.selectedIds = this.getDisplayedDocuments().map((doc: DocumentInfo): string => doc.id);
+    }
+  }
+
+  private deleteSelected(): void {
+    const count = this.selectedIds.length;
+    if (count === 0) {
+      return;
+    }
+    this.getUIContext().showAlertDialog({
+      title: $r('app.string.delete_confirm_title'),
+      message: $r('app.string.delete_confirm_message_multi', count),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: $r('app.string.cancel'),
+        action: () => {}
+      },
+      secondaryButton: {
+        value: $r('app.string.delete'),
+        fontColor: $r('app.color.danger_red'),
+        action: () => {
+          this.performDeleteSelected();
+        }
+      }
+    });
+  }
+
+  private async performDeleteSelected(): Promise<void> {
+    if (!this.fileService) {
+      return;
+    }
+    const targets = this.documents.filter((doc: DocumentInfo): boolean => this.selectedIds.includes(doc.id));
+    let failedCount = 0;
+    for (const doc of targets) {
+      try {
+        await this.fileService.deleteDocument(doc.path);
+      } catch (error) {
+        failedCount++;
+        console.error('[FileListPage] 删除文档失败:', error);
+      }
+    }
+    this.exitSelection();
+    await this.loadDocuments();
+    this.getUIContext().getPromptAction().showToast({
+      message: failedCount === 0 ? $r('app.string.delete_success') : $r('app.string.delete_failed')
+    });
   }
 
   private async loadDocuments(): Promise<void> {
@@ -231,17 +399,26 @@ struct FileListPage {
     }
 
     try {
-      const filePath = await this.fileService.selectFile();
+      const filePaths = await this.fileService.selectFiles(9);
 
-      if (filePath) {
-        await this.loadDocuments();
+      if (filePaths.length === 0) {
+        return;
+      }
 
+      await this.loadDocuments();
+
+      if (filePaths.length === 1) {
+        const filePath = filePaths[0];
         const doc = new DocumentInfo();
         doc.id = `doc_${Date.now()}`;
         doc.name = filePath.substring(filePath.lastIndexOf('/') + 1);
         doc.path = filePath;
 
         this.openDocument(doc);
+      } else {
+        this.getUIContext().getPromptAction().showToast({
+          message: $r('app.string.import_success', filePaths.length)
+        });
       }
     } catch (error) {
       console.error('[FileListPage] 选择文件失败:', error);
@@ -263,7 +440,27 @@ struct FileListPage {
     });
   }
 
-  private async deleteDocument(doc: DocumentInfo): Promise<void> {
+  private deleteDocument(doc: DocumentInfo): void {
+    this.getUIContext().showAlertDialog({
+      title: $r('app.string.delete_confirm_title'),
+      message: $r('app.string.delete_confirm_message', doc.name),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: $r('app.string.cancel'),
+        action: () => {}
+      },
+      secondaryButton: {
+        value: $r('app.string.delete'),
+        fontColor: $r('app.color.danger_red'),
+        action: () => {
+          this.performDelete(doc);
+        }
+      }
+    });
+  }
+
+  private async performDelete(doc: DocumentInfo): Promise<void> {
     if (!this.fileService) {
       return;
     }
@@ -271,8 +468,10 @@ struct FileListPage {
     try {
       await this.fileService.deleteDocument(doc.path);
       await this.loadDocuments();
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.delete_success') });
     } catch (error) {
       console.error('[FileListPage] 删除文档失败:', error);
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.delete_failed') });
     }
   }
 

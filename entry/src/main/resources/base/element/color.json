@@ -43,6 +43,54 @@
     {
       "name": "loading_color",
       "value": "#2196F3"
+    },
+    {
+      "name": "brand_blue",
+      "value": "#2F6BFF"
+    },
+    {
+      "name": "danger_red",
+      "value": "#E5484D"
+    },
+    {
+      "name": "icon_secondary",
+      "value": "#8A9099"
+    },
+    {
+      "name": "icon_button_bg",
+      "value": "#F2F4F7"
+    },
+    {
+      "name": "format_pdf_fg",
+      "value": "#E5484D"
+    },
+    {
+      "name": "format_pdf_bg",
+      "value": "#FDECEC"
+    },
+    {
+      "name": "format_djvu_fg",
+      "value": "#2F6BFF"
+    },
+    {
+      "name": "format_djvu_bg",
+      "value": "#E9F0FF"
+    },
+    {
+      "name": "badge_neutral_fg",
+      "value": "#6B7280"
+    },
+    {
+      "name": "badge_neutral_bg",
+      "value": "#F1F3F5"
+    },
+    {
+      "name": "progress_track",
+      "value": "#E8EBEF"
+    },
+    {
+      "name": "card_selected_bg",
+      "value": "#EAF1FF"
     }
   ]
 }
