@@ -11,6 +11,7 @@ import pdfService from '@hms.officeservice.pdfservice';
 import common from '@ohos.app.ability.common';
 import promptAction from '@ohos.promptAction';
 import display from '@ohos.display';
+import { window } from '@kit.ArkUI';
 
 @Entry
 @Component
@@ -30,11 +31,18 @@ struct ReaderPage {
   private lastOffsetX: number = 0;
   private lastOffsetY: number = 0;
   private lastZoomLevel: number = 1.0;
+  private pdfTouchStartX: number = 0;
+  private pdfTouchStartY: number = 0;
+  private pdfTouchLastX: number = 0;
+  private pdfTouchLastY: number = 0;
+  private pdfTouchStartTime: number = 0;
+  private pdfTouchMulti: boolean = false;
 
   private documentService: DocumentService = new DocumentService();
   private pdfController: pdfViewManager.PdfController | null = null;
   private fileService: FileService | null = null;
   private progressSaved: boolean = false;
+  private windowObj: window.Window | null = null;
 
   aboutToAppear() {
     const params = router.getParams() as Record<string, string>;
@@ -62,6 +70,31 @@ struct ReaderPage {
       const d = display.getDefaultDisplaySync();
       this.isLandscape = d.orientation === display.Orientation.LANDSCAPE;
     });
+
+    this.enterImmersive();
+  }
+
+  private async enterImmersive(): Promise<void> {
+    try {
+      const win = await window.getLastWindow(getContext(this));
+      this.windowObj = win;
+      await win.setWindowLayoutFullScreen(true);
+      await win.setWindowSystemBarEnable([]);
+    } catch (error) {
+      console.error('[ReaderPage] 设置沉浸式失败:', error);
+    }
+  }
+
+  private async exitImmersive(): Promise<void> {
+    if (!this.windowObj) {
+      return;
+    }
+    try {
+      await this.windowObj.setWindowSystemBarEnable(['status', 'navigation']);
+      await this.windowObj.setWindowLayoutFullScreen(false);
+    } catch (error) {
+      console.error('[ReaderPage] 恢复系统栏失败:', error);
+    }
   }
 
   onBackPress(): boolean {
@@ -71,6 +104,7 @@ struct ReaderPage {
 
   aboutToDisappear() {
     display.off('change');
+    this.exitImmersive();
     this.saveProgressToStorage();
     if (!this.progressSaved) {
       this.fileService?.saveReadingProgress(this.documentPath, this.readingState.currentPage);
@@ -301,6 +335,9 @@ struct ReaderPage {
         })
         .width('100%')
         .height('100%')
+        .onTouch((event: TouchEvent) => {
+          this.handlePdfTouch(event);
+        })
       }
       .width('100%')
       .height('100%')
@@ -340,8 +377,23 @@ struct ReaderPage {
                     this.lastOffsetY = this.offsetY;
                   })
                   .onActionUpdate((event: GestureEvent) => {
-                    this.offsetX = this.lastOffsetX + event.offsetX;
-                    this.offsetY = this.lastOffsetY + event.offsetY;
+                    if (this.readingState.zoomLevel > 1.0) {
+                      this.offsetX = this.lastOffsetX + event.offsetX;
+                      this.offsetY = this.lastOffsetY + event.offsetY;
+                    }
+                  })
+                  .onActionEnd((event: GestureEvent) => {
+                    if (this.readingState.zoomLevel <= 1.0) {
+                      const swipeX = event.offsetX;
+                      const swipeY = event.offsetY;
+                      if (Math.abs(swipeX) > 60 && Math.abs(swipeX) > Math.abs(swipeY)) {
+                        if (swipeX < 0) {
+                          this.nextPage();
+                        } else {
+                          this.prevPage();
+                        }
+                      }
+                    }
                   }),
                 PinchGesture()
                   .onActionStart(() => {
@@ -537,6 +589,43 @@ struct ReaderPage {
     .padding({ top: 8, bottom: 8 })
     .backgroundColor('#80000000')
     .justifyContent(FlexAlign.SpaceEvenly)
+  }
+
+  private handlePdfTouch(event: TouchEvent): void {
+    if (!this.pdfController) {
+      return;
+    }
+    if (event.type === TouchType.Down) {
+      const point = event.touches[0];
+      this.pdfTouchStartX = point.x;
+      this.pdfTouchStartY = point.y;
+      this.pdfTouchLastX = point.x;
+      this.pdfTouchLastY = point.y;
+      this.pdfTouchStartTime = Date.now();
+      this.pdfTouchMulti = event.touches.length > 1;
+    } else if (event.type === TouchType.Move) {
+      if (event.touches.length > 1) {
+        this.pdfTouchMulti = true;
+      }
+      const point = event.touches[0];
+      this.pdfTouchLastX = point.x;
+      this.pdfTouchLastY = point.y;
+    } else if (event.type === TouchType.Up) {
+      if (this.pdfTouchMulti) {
+        return;
+      }
+      const deltaX = this.pdfTouchLastX - this.pdfTouchStartX;
+      const deltaY = this.pdfTouchLastY - this.pdfTouchStartY;
+      const duration = Date.now() - this.pdfTouchStartTime;
+      if (this.pdfController.getPageZoom() <= 1.0 &&
+        Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5 && duration < 800) {
+        if (deltaX < 0) {
+          this.nextPage();
+        } else {
+          this.prevPage();
+        }
+      }
+    }
   }
 
   private prevPage(): void {
