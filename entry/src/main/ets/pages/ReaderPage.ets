@@ -13,6 +13,8 @@ import promptAction from '@ohos.promptAction';
 import display from '@ohos.display';
 import { window } from '@kit.ArkUI';
 
+const PREVIEW_RENDER_WIDTH = 900;
+
 @Entry
 @Component
 struct ReaderPage {
@@ -31,6 +33,12 @@ struct ReaderPage {
   private lastOffsetX: number = 0;
   private lastOffsetY: number = 0;
   private lastZoomLevel: number = 1.0;
+  private fitZoomLevel: number = 1.0;
+  private renderToken: number = 0;
+  private pendingPage: number = 0;
+  private pendingMaxWidth: number = 0;
+  private isRendering: boolean = false;
+  private suppressTapToggle: boolean = false;
   private pdfTouchStartX: number = 0;
   private pdfTouchStartY: number = 0;
   private pdfTouchLastX: number = 0;
@@ -105,6 +113,7 @@ struct ReaderPage {
   aboutToDisappear() {
     display.off('change');
     this.exitImmersive();
+    this.renderToken++;
     this.saveProgressToStorage();
     if (!this.progressSaved) {
       this.fileService?.saveReadingProgress(this.documentPath, this.readingState.currentPage);
@@ -225,7 +234,8 @@ struct ReaderPage {
         this.readingState.currentPage = 1;
       }
 
-      await this.renderCurrentPage();
+      this.renderToken++;
+      await this.renderCurrentPage(this.readingState.currentPage, this.renderToken, 0);
 
     } catch (error) {
       console.error('[ReaderPage] 打开文档失败:', error);
@@ -365,6 +375,9 @@ struct ReaderPage {
               GestureGroup(GestureMode.Parallel,
                 TapGesture({ count: 1 })
                   .onAction(() => {
+                    if (this.suppressTapToggle) {
+                      return;
+                    }
                     this.toggleControlBar();
                   }),
                 TapGesture({ count: 2 })
@@ -373,17 +386,18 @@ struct ReaderPage {
                   }),
                 PanGesture()
                   .onActionStart(() => {
+                    this.suppressTapToggle = true;
                     this.lastOffsetX = this.offsetX;
                     this.lastOffsetY = this.offsetY;
                   })
                   .onActionUpdate((event: GestureEvent) => {
-                    if (this.readingState.zoomLevel > 1.0) {
+                    if (this.readingState.zoomLevel > this.fitZoomLevel + 0.01) {
                       this.offsetX = this.lastOffsetX + event.offsetX;
                       this.offsetY = this.lastOffsetY + event.offsetY;
                     }
                   })
                   .onActionEnd((event: GestureEvent) => {
-                    if (this.readingState.zoomLevel <= 1.0) {
+                    if (this.readingState.zoomLevel <= this.fitZoomLevel + 0.01) {
                       const swipeX = event.offsetX;
                       const swipeY = event.offsetY;
                       if (Math.abs(swipeX) > 60 && Math.abs(swipeX) > Math.abs(swipeY)) {
@@ -397,6 +411,7 @@ struct ReaderPage {
                   }),
                 PinchGesture()
                   .onActionStart(() => {
+                    this.suppressTapToggle = true;
                     this.lastOffsetX = this.offsetX;
                     this.lastOffsetY = this.offsetY;
                     this.lastZoomLevel = this.readingState.zoomLevel;
@@ -423,6 +438,11 @@ struct ReaderPage {
       .height('100%')
       .layoutWeight(1)
       .backgroundColor('#333333')
+      .onTouch((event: TouchEvent) => {
+        if (event.type === TouchType.Down) {
+          this.suppressTapToggle = false;
+        }
+      })
     }
   }
 
@@ -442,14 +462,18 @@ struct ReaderPage {
         .trackColor('#666666')
         .selectedColor('#2196F3')
         .showTips(true)
-        .onChange((value: number) => {
+        .onChange((value: number, mode: SliderChangeMode) => {
           const targetPage = Math.round(value);
-          if (targetPage !== this.readingState.currentPage) {
-            if (this.isPdfMode && this.pdfController) {
+          if (this.isPdfMode && this.pdfController) {
+            if (targetPage !== this.readingState.currentPage) {
               this.pdfController.goToPage(targetPage - 1);
-            } else {
-              this.goToPage(targetPage);
             }
+            return;
+          }
+          if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
+            this.goToPage(targetPage, 0, true);
+          } else if (targetPage !== this.readingState.currentPage) {
+            this.goToPage(targetPage, PREVIEW_RENDER_WIDTH, false);
           }
         })
 
@@ -521,14 +545,18 @@ struct ReaderPage {
         .trackColor('#666666')
         .selectedColor('#2196F3')
         .showTips(true)
-        .onChange((value: number) => {
+        .onChange((value: number, mode: SliderChangeMode) => {
           const targetPage = Math.round(value);
-          if (targetPage !== this.readingState.currentPage) {
-            if (this.isPdfMode && this.pdfController) {
+          if (this.isPdfMode && this.pdfController) {
+            if (targetPage !== this.readingState.currentPage) {
               this.pdfController.goToPage(targetPage - 1);
-            } else {
-              this.goToPage(targetPage);
             }
+            return;
+          }
+          if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
+            this.goToPage(targetPage, 0, true);
+          } else if (targetPage !== this.readingState.currentPage) {
+            this.goToPage(targetPage, PREVIEW_RENDER_WIDTH, false);
           }
         })
         .margin({ top: 8, bottom: 8 })
@@ -655,7 +683,7 @@ struct ReaderPage {
     });
   }
 
-  private async renderCurrentPage(): Promise<void> {
+  private async renderCurrentPage(page: number, token: number, maxWidth: number): Promise<void> {
     const decoder = this.documentService.getCurrentDecoder();
 
     if (!decoder) {
@@ -663,28 +691,68 @@ struct ReaderPage {
     }
 
     try {
-      const pageInfo = await decoder.getPageInfo(this.readingState.currentPage);
+      const pageInfo = await decoder.getPageInfo(page);
+      if (token !== this.renderToken) {
+        return;
+      }
 
-      const width = Math.round(pageInfo.width);
-      const height = Math.round(pageInfo.height);
+      const nativeWidth = Math.round(pageInfo.width);
+      const nativeHeight = Math.round(pageInfo.height);
+      let renderWidth = nativeWidth;
+      let renderHeight = nativeHeight;
+      if (maxWidth > 0 && nativeWidth > maxWidth) {
+        renderWidth = maxWidth;
+        renderHeight = Math.round(nativeHeight * maxWidth / nativeWidth);
+      }
 
-      const renderResult = await decoder.renderPage(
-        this.readingState.currentPage,
-        width,
-        height
-      );
+      const renderResult = await decoder.renderPage(page, renderWidth, renderHeight);
+      if (token !== this.renderToken) {
+        return;
+      }
 
-      this.currentPageImage = await this.createPixelMapFromBuffer(renderResult);
+      const pixelMap = await this.createPixelMapFromBuffer(renderResult);
+      if (token !== this.renderToken) {
+        return;
+      }
+      this.currentPageImage = pixelMap;
 
-      if (this.isLandscape && !this.isPdfMode) {
+      if (this.isLandscape && !this.isPdfMode && nativeWidth > 0) {
         const defaultDisplay = display.getDefaultDisplaySync();
         const displayWidthVp = px2vp(defaultDisplay.width);
-        this.readingState.zoomLevel = displayWidthVp / width;
+        this.fitZoomLevel = displayWidthVp / nativeWidth;
+        this.readingState.zoomLevel = this.fitZoomLevel;
+      } else {
+        this.fitZoomLevel = 1.0;
       }
 
     } catch (error) {
       console.error('[ReaderPage] 渲染页面失败:', error);
     }
+  }
+
+  private requestRender(page: number, maxWidth: number): void {
+    this.renderToken++;
+    this.pendingPage = page;
+    this.pendingMaxWidth = maxWidth;
+    this.pumpRender();
+  }
+
+  private pumpRender(): void {
+    if (this.isRendering || this.pendingPage === 0) {
+      return;
+    }
+    const page = this.pendingPage;
+    const maxWidth = this.pendingMaxWidth;
+    const token = this.renderToken;
+    this.pendingPage = 0;
+    this.isRendering = true;
+    this.renderCurrentPage(page, token, maxWidth).then(() => {
+      this.isRendering = false;
+      this.pumpRender();
+    }).catch(() => {
+      this.isRendering = false;
+      this.pumpRender();
+    });
   }
 
   private async createPixelMapFromBuffer(buffer: ArrayBuffer): Promise<imagePixelMap.PixelMap | null> {
@@ -703,7 +771,7 @@ struct ReaderPage {
     }
   }
 
-  private async goToPage(page: number): Promise<void> {
+  private goToPage(page: number, maxWidth: number = 0, saveProgress: boolean = true): void {
     if (page < 1 || page > this.readingState.totalPages) {
       return;
     }
@@ -712,8 +780,11 @@ struct ReaderPage {
     this.lastOffsetX = 0;
     this.lastOffsetY = 0;
     this.readingState.zoomLevel = 1.0;
-    this.onPageChanged(page);
-    await this.renderCurrentPage();
+    this.readingState.currentPage = page;
+    if (saveProgress) {
+      this.saveProgressToStorage();
+    }
+    this.requestRender(page, maxWidth);
   }
 
   private toggleControlBar(): void {
@@ -721,10 +792,10 @@ struct ReaderPage {
   }
 
   private toggleZoomLevel(): void {
-    if (this.readingState.zoomLevel === 1.0) {
-      this.readingState.zoomLevel = 2.0;
+    if (Math.abs(this.readingState.zoomLevel - this.fitZoomLevel) < 0.01) {
+      this.readingState.zoomLevel = this.fitZoomLevel * 2;
     } else {
-      this.readingState.zoomLevel = 1.0;
+      this.readingState.zoomLevel = this.fitZoomLevel;
       this.offsetX = 0;
       this.offsetY = 0;
       this.lastOffsetX = 0;
@@ -738,7 +809,7 @@ struct ReaderPage {
 
   private zoomOut(): void {
     const newZoom = Math.max(this.readingState.zoomLevel - 0.25, 0.5);
-    if (newZoom === 1.0) {
+    if (Math.abs(newZoom - this.fitZoomLevel) < 0.01) {
       this.offsetX = 0;
       this.offsetY = 0;
       this.lastOffsetX = 0;

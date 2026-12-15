@@ -31,6 +31,7 @@
 static std::map<int, DjVuDocumentHandle*> g_documents;
 static std::atomic<int> g_nextHandleId { 1 };
 static std::mutex g_handleMutex;
+static std::mutex g_renderMutex;
 
 // =====================================================================
 // NAPI 工具函数
@@ -233,11 +234,14 @@ napi_value CloseDocument(napi_env env, napi_callback_info info) {
     }
     
     if (handle) {
-        if (handle->document) {
-            ddjvu_document_release((ddjvu_document_t*)handle->document);
-        }
-        if (handle->context) {
-            ddjvu_context_release((ddjvu_context_t*)handle->context);
+        {
+            std::lock_guard<std::mutex> renderLock(g_renderMutex);
+            if (handle->document) {
+                ddjvu_document_release((ddjvu_document_t*)handle->document);
+            }
+            if (handle->context) {
+                ddjvu_context_release((ddjvu_context_t*)handle->context);
+            }
         }
         if (handle->filePath) {
             free(handle->filePath);
@@ -280,19 +284,23 @@ napi_value GetPageInfo(napi_env env, napi_callback_info info) {
     ddjvu_context_t* ctx = (ddjvu_context_t*)handle->context;
     ddjvu_document_t* doc = (ddjvu_document_t*)handle->document;
     
-    ddjvu_page_t* page = ddjvu_page_create_by_pageno(doc, pageIndex);
-    if (!page) {
-        napi_throw_error(env, nullptr, "Failed to create page");
-        return nullptr;
+    int width = 0, height = 0, dpi = 0;
+    {
+        std::lock_guard<std::mutex> renderLock(g_renderMutex);
+        ddjvu_page_t* page = ddjvu_page_create_by_pageno(doc, pageIndex);
+        if (!page) {
+            napi_throw_error(env, nullptr, "Failed to create page");
+            return nullptr;
+        }
+        
+        WaitForPageReady(ctx, page);
+        
+        width = ddjvu_page_get_width(page);
+        height = ddjvu_page_get_height(page);
+        dpi = ddjvu_page_get_resolution(page);
+        
+        ddjvu_page_release(page);
     }
-    
-    WaitForPageReady(ctx, page);
-    
-    int width = ddjvu_page_get_width(page);
-    int height = ddjvu_page_get_height(page);
-    int dpi = ddjvu_page_get_resolution(page);
-    
-    ddjvu_page_release(page);
     
     if (width <= 0) width = 595;
     if (height <= 0) height = 842;
@@ -355,6 +363,10 @@ napi_value RenderPage(napi_env env, napi_callback_info info) {
     ddjvu_context_t* ctx = (ddjvu_context_t*)handle->context;
     ddjvu_document_t* doc = (ddjvu_document_t*)handle->document;
     
+    napi_value arrayBuffer = nullptr;
+    int bmpSize = 0;
+    {
+    std::lock_guard<std::mutex> renderLock(g_renderMutex);
     // 获取页面
     ddjvu_page_t* page = ddjvu_page_create_by_pageno(doc, pageIndex);
     if (!page) {
@@ -392,16 +404,15 @@ napi_value RenderPage(napi_env env, napi_callback_info info) {
     
     LOG_DEBUG("RenderPage: scaled to %dx%d scale=%.3f", scaledWidth, scaledHeight, scale);
     
-    // RGB24: 3 bytes per pixel
-    int rgbSize = scaledWidth * scaledHeight * 3;
-    
     // BMP需要每行4字节对齐
     int rowSize = ((scaledWidth * 3 + 3) / 4) * 4;
-    int bmpSize = 54 + rowSize * scaledHeight;
+    // RGB24缓冲区必须按对齐后的rowSize分配：ddjvu_page_render以rowSize为stride写入，
+    // 若按scaledWidth*3分配会在宽度非4对齐时越界写入并导致图像错乱
+    int rgbSize = rowSize * scaledHeight;
+    bmpSize = 54 + rowSize * scaledHeight;
     
     LOG_DEBUG("RenderPage: allocating %d bytes for BMP", bmpSize);
     
-    napi_value arrayBuffer;
     void* bufferData = nullptr;
     napi_status allocStatus = napi_create_arraybuffer(env, bmpSize, &bufferData, &arrayBuffer);
     if (allocStatus != napi_ok || !bufferData) {
@@ -443,7 +454,9 @@ napi_value RenderPage(napi_env env, napi_callback_info info) {
     ddjvu_format_t* format = ddjvu_format_create(DDJVU_FORMAT_RGB24, 0, nullptr);
     if (format) {
         // 设置渲染区域
-        ddjvu_rect_t pageRect = {0, 0, (unsigned int)pageWidth, (unsigned int)pageHeight};
+        // ddjvu_page_render 先把整页缩放到 pagerect 尺寸，再拷贝 renderrect 指定的区域。
+        // pagerect 必须等于目标缩放尺寸，否则只会拷贝原生分辨率页面的左上角裁剪块。
+        ddjvu_rect_t pageRect = {0, 0, scaledWidth, scaledHeight};
         ddjvu_rect_t renderRect = {0, 0, scaledWidth, scaledHeight};
         
         // 执行渲染
@@ -467,7 +480,7 @@ napi_value RenderPage(napi_env env, napi_callback_info info) {
     unsigned char* pixelData = bmpBuffer + 54;
     for (unsigned int y = 0; y < scaledHeight; y++) {
         for (unsigned int x = 0; x < scaledWidth; x++) {
-            unsigned int srcIdx = (y * scaledWidth + x) * 3;
+            unsigned int srcIdx = y * rowSize + x * 3;
             unsigned int dstIdx = y * rowSize + x * 3;
             pixelData[dstIdx] = rgbPixels[srcIdx + 2];     // B
             pixelData[dstIdx + 1] = rgbPixels[srcIdx + 1]; // G
@@ -477,6 +490,7 @@ napi_value RenderPage(napi_env env, napi_callback_info info) {
     
     delete[] rgbPixels;
     ddjvu_page_release(page);
+    }
     
     LOG_DEBUG("RenderPage: returning BMP buffer size=%d", bmpSize);
     return arrayBuffer;
@@ -507,7 +521,11 @@ napi_value GetPageCount(napi_env env, napi_callback_info info) {
     napi_value result;
     if (handle) {
         ddjvu_document_t* doc = (ddjvu_document_t*)handle->document;
-        int pageCount = ddjvu_document_get_pagenum(doc);
+        int pageCount = 0;
+        {
+            std::lock_guard<std::mutex> renderLock(g_renderMutex);
+            pageCount = ddjvu_document_get_pagenum(doc);
+        }
         if (pageCount <= 0) pageCount = handle->pageCount;
         napi_create_int32(env, pageCount, &result);
     } else {

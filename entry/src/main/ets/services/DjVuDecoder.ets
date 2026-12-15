@@ -350,6 +350,10 @@ export class DjVuDecoder implements IDocumentDecoder {
     return this.totalPages;
   }
 
+  getHandle(): number {
+    return this.documentHandle;
+  }
+
   isSupported(format: DocumentFormat): boolean {
     return format === DocumentFormat.DJVU;
   }
