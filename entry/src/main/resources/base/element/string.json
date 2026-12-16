@@ -155,6 +155,14 @@
     {
       "name": "delete_confirm_message_multi",
       "value": "确定要删除选中的 %d 个文档吗？删除后文件将无法恢复。"
+    },
+    {
+      "name": "share_count",
+      "value": "分享（%d）"
+    },
+    {
+      "name": "share_failed",
+      "value": "分享失败，请重试"
     }
   ]
 }

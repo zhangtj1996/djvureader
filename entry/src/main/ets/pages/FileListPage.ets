@@ -4,6 +4,9 @@ import { DocumentCard } from '../components/DocumentCard';
 import common from '@ohos.app.ability.common';
 import router from '@ohos.router';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { systemShare } from '@kit.ShareKit';
+import { fileUri } from '@kit.CoreFileKit';
+import { uniformTypeDescriptor } from '@kit.ArkData';
 
 const DOMAIN = 0x0000;
 
@@ -142,7 +145,7 @@ struct FileListPage {
           }
           .height(38)
           .padding({ left: 14, right: 16 })
-          .backgroundColor($r('app.color.brand_blue'))
+          .backgroundColor($r('app.color.brand_button_bg'))
           .borderRadius(19)
           .onClick(() => {
             this.selectFile();
@@ -163,6 +166,8 @@ struct FileListPage {
 
           TextInput({ placeholder: $r('app.string.search_document'), text: this.searchText })
             .layoutWeight(1)
+            .fontColor($r('app.color.text_primary'))
+            .placeholderColor($r('app.color.text_hint'))
             .backgroundColor(Color.Transparent)
             .onChange((value: string) => {
               this.searchText = value;
@@ -252,7 +257,28 @@ struct FileListPage {
       }
 
       if (this.selectionMode) {
-        Row() {
+        Row({ space: 12 }) {
+          Button() {
+            Row({ space: 6 }) {
+              SymbolGlyph($r('sys.symbol.share'))
+                .fontSize(18)
+                .fontColor([Color.White])
+              Text($r('app.string.share_count', this.selectedIds.length))
+                .fontSize(16)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(Color.White)
+            }
+          }
+          .layoutWeight(1)
+          .height(48)
+          .borderRadius(24)
+          .backgroundColor($r('app.color.brand_button_bg'))
+          .enabled(this.selectedIds.length > 0)
+          .opacity(this.selectedIds.length > 0 ? 1 : 0.4)
+          .onClick(() => {
+            this.shareSelected();
+          })
+
           Button() {
             Row({ space: 6 }) {
               SymbolGlyph($r('sys.symbol.ohos_trash'))
@@ -264,10 +290,10 @@ struct FileListPage {
                 .fontColor(Color.White)
             }
           }
-          .width('100%')
+          .layoutWeight(1)
           .height(48)
           .borderRadius(24)
-          .backgroundColor($r('app.color.danger_red'))
+          .backgroundColor($r('app.color.danger_button_bg'))
           .enabled(this.selectedIds.length > 0)
           .opacity(this.selectedIds.length > 0 ? 1 : 0.4)
           .onClick(() => {
@@ -322,6 +348,55 @@ struct FileListPage {
     } else {
       this.selectedIds = this.getDisplayedDocuments().map((doc: DocumentInfo): string => doc.id);
     }
+  }
+
+  private async shareSelected(): Promise<void> {
+    const targets = this.documents.filter((doc: DocumentInfo): boolean => this.selectedIds.includes(doc.id));
+    if (targets.length === 0) {
+      return;
+    }
+    try {
+      let sharedData: systemShare.SharedData | null = null;
+      for (const doc of targets) {
+        const record: systemShare.SharedRecord = {
+          utd: this.getShareUtd(doc),
+          uri: fileUri.getUriFromPath(doc.path),
+          title: doc.name
+        };
+        if (sharedData === null) {
+          sharedData = new systemShare.SharedData(record);
+        } else {
+          sharedData.addRecord(record);
+        }
+      }
+      if (sharedData === null) {
+        return;
+      }
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const controller = new systemShare.ShareController(sharedData);
+      await controller.show(context, {
+        selectionMode: targets.length > 1 ? systemShare.SelectionMode.BATCH : systemShare.SelectionMode.SINGLE,
+        previewMode: systemShare.SharePreviewMode.DETAIL
+      });
+      this.exitSelection();
+    } catch (error) {
+      console.error('[FileListPage] 分享失败:', error);
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.share_failed') });
+    }
+  }
+
+  private getShareUtd(doc: DocumentInfo): string {
+    const dotIndex = doc.name.lastIndexOf('.');
+    if (dotIndex >= 0) {
+      const extension = doc.name.substring(dotIndex).toLowerCase();
+      if (extension === '.pdf') {
+        return uniformTypeDescriptor.UniformDataType.PDF;
+      }
+      if (extension === '.djvu' || extension === '.djv') {
+        return uniformTypeDescriptor.UniformDataType.COMPOSITE_OBJECT;
+      }
+    }
+    return uniformTypeDescriptor.UniformDataType.FILE;
   }
 
   private deleteSelected(): void {

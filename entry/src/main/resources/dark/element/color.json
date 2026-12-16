@@ -1,4 +1,4 @@
-{
+﻿{
   "color": [
     {
       "name": "start_window_background",
@@ -30,11 +30,11 @@
     },
     {
       "name": "text_hint",
-      "value": "#888888"
+      "value": "#A8A8A8"
     },
     {
       "name": "text_tertiary",
-      "value": "#666666"
+      "value": "#9E9E9E"
     },
     {
       "name": "accent_green",
@@ -46,7 +46,7 @@
     },
     {
       "name": "brand_blue",
-      "value": "#5B8CFF"
+      "value": "#7CA4FF"
     },
     {
       "name": "danger_red",
@@ -91,6 +91,14 @@
     {
       "name": "card_selected_bg",
       "value": "#26324A"
+    },
+    {
+      "name": "brand_button_bg",
+      "value": "#2459D6"
+    },
+    {
+      "name": "danger_button_bg",
+      "value": "#C62828"
     }
   ]
 }

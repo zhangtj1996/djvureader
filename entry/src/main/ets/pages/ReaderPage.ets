@@ -30,6 +30,10 @@ struct ReaderPage {
   @State offsetX: number = 0;
   @State offsetY: number = 0;
   @State isLandscape: boolean = false;
+  @State cutoutTop: number = 0;
+  @State cutoutBottom: number = 0;
+  @State cutoutLeft: number = 0;
+  @State cutoutRight: number = 0;
   private lastOffsetX: number = 0;
   private lastOffsetY: number = 0;
   private lastZoomLevel: number = 1.0;
@@ -52,6 +56,7 @@ struct ReaderPage {
   private fileService: FileService | null = null;
   private progressSaved: boolean = false;
   private windowObj: window.Window | null = null;
+  private avoidAreaChangeCallback: ((data: window.AvoidAreaOptions) => void) | null = null;
 
   aboutToAppear() {
     const params = router.getParams() as Record<string, string>;
@@ -89,9 +94,24 @@ struct ReaderPage {
       this.windowObj = win;
       await win.setWindowLayoutFullScreen(true);
       await win.setWindowSystemBarEnable([]);
+      this.updateCutoutAvoidArea(win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT));
+      this.avoidAreaChangeCallback = (data: window.AvoidAreaOptions) => {
+        if (data.type === window.AvoidAreaType.TYPE_CUTOUT) {
+          this.updateCutoutAvoidArea(data.area);
+        }
+      };
+      win.on('avoidAreaChange', this.avoidAreaChangeCallback);
     } catch (error) {
       console.error('[ReaderPage] 设置沉浸式失败:', error);
     }
+  }
+
+  private updateCutoutAvoidArea(area: window.AvoidArea): void {
+    const uiContext = this.getUIContext();
+    this.cutoutTop = uiContext.px2vp(area.topRect.height);
+    this.cutoutBottom = uiContext.px2vp(area.bottomRect.height);
+    this.cutoutLeft = uiContext.px2vp(area.leftRect.width);
+    this.cutoutRight = uiContext.px2vp(area.rightRect.width);
   }
 
   private async exitImmersive(): Promise<void> {
@@ -113,6 +133,14 @@ struct ReaderPage {
 
   aboutToDisappear() {
     display.off('change');
+    if (this.windowObj && this.avoidAreaChangeCallback) {
+      try {
+        this.windowObj.off('avoidAreaChange', this.avoidAreaChangeCallback);
+      } catch (error) {
+        console.error('[ReaderPage] 移除避让区监听失败:', error);
+      }
+      this.avoidAreaChangeCallback = null;
+    }
     this.exitImmersive();
     this.renderToken++;
     this.saveProgressToStorage();
@@ -275,8 +303,13 @@ struct ReaderPage {
             .margin({ left: 12 })
         }
         .width('100%')
-        .height(56)
-        .padding({ left: 12, right: 16 })
+        .height(56 + this.cutoutTop)
+        .padding({
+          left: 16 + this.cutoutLeft,
+          right: 16 + this.cutoutRight,
+          top: this.cutoutTop,
+          bottom: 0
+        })
         .backgroundColor('#CC1A1A1A')
       }
 
@@ -310,7 +343,7 @@ struct ReaderPage {
         LoadingProgress()
           .width(48)
           .height(48)
-          .color('#2F6BFF')
+          .color('#6EA8FF')
 
         Text($r('app.string.loading_document'))
           .fontSize(15)
@@ -338,7 +371,7 @@ struct ReaderPage {
           .fontColor(Color.White)
           .height(40)
           .padding({ left: 24, right: 24 })
-          .backgroundColor('#2F6BFF')
+          .backgroundColor('#2459D6')
           .borderRadius(20)
           .margin({ top: 24 })
           .onClick(() => {
@@ -349,7 +382,7 @@ struct ReaderPage {
       .height('100%')
       .layoutWeight(1)
       .justifyContent(FlexAlign.Center)
-      .padding({ left: 32, right: 32 })
+      .padding({ left: 16, right: 16 })
     } else if (this.isPdfMode) {
       Stack() {
         PdfView({
@@ -447,7 +480,7 @@ struct ReaderPage {
         } else {
           Text($r('app.string.load_page_failed'))
             .fontSize(16)
-            .fontColor('#999999')
+            .fontColor('#BBBBBB')
         }
       }
       .width('100%')
@@ -476,7 +509,7 @@ struct ReaderPage {
         .height(20)
         .blockColor('#FFFFFF')
         .trackColor('#4DFFFFFF')
-        .selectedColor('#2F6BFF')
+        .selectedColor('#6EA8FF')
         .showTips(true)
         .onChange((value: number, mode: SliderChangeMode) => {
           const targetPage = Math.round(value);
@@ -568,7 +601,12 @@ struct ReaderPage {
       .margin({ top: 6 })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+    .padding({
+      left: 16 + this.cutoutLeft,
+      right: 16 + this.cutoutRight,
+      top: 12,
+      bottom: 12 + this.cutoutBottom
+    })
     .backgroundColor('#CC1A1A1A')
     .borderRadius({ topLeft: 20, topRight: 20 })
   }
@@ -588,7 +626,7 @@ struct ReaderPage {
         .layoutWeight(1)
         .blockColor('#FFFFFF')
         .trackColor('#4DFFFFFF')
-        .selectedColor('#2F6BFF')
+        .selectedColor('#6EA8FF')
         .showTips(true)
         .onChange((value: number, mode: SliderChangeMode) => {
           const targetPage = Math.round(value);
@@ -681,9 +719,9 @@ struct ReaderPage {
       .alignItems(HorizontalAlign.Center)
       .margin({ top: 8 })
     }
-    .width(64)
+    .width(64 + this.cutoutRight)
     .height('100%')
-    .padding({ top: 12, bottom: 12 })
+    .padding({ left: 0, right: this.cutoutRight, top: 12, bottom: 12 + this.cutoutBottom })
     .backgroundColor('#CC1A1A1A')
     .borderRadius({ topLeft: 20, bottomLeft: 20 })
     .justifyContent(FlexAlign.SpaceEvenly)

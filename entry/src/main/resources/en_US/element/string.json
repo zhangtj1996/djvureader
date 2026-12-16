@@ -155,6 +155,14 @@
     {
       "name": "delete_confirm_message_multi",
       "value": "Delete %d selected documents? These files cannot be recovered."
+    },
+    {
+      "name": "share_count",
+      "value": "Share (%d)"
+    },
+    {
+      "name": "share_failed",
+      "value": "Share failed, please retry"
     }
   ]
 }

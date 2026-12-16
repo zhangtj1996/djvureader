@@ -53,6 +53,7 @@ struct Index {
         .fontSize(18)
         .width(200)
         .height(50)
+        .fontColor(Color.White)
         .backgroundColor($r('app.color.title_bar_background'))
         .onClick(() => {
           router.pushUrl({
